@@ -1,0 +1,13 @@
+# LaTeX Hilfsdateien (Müll)
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fdb_latexmk
+*.fls
+*.blg
+*.bbl
+
+# macOS Systemdateien
+.DS_Store
