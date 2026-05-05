@@ -1,60 +1,232 @@
-\documentclass[10pt, a4paper, twocolumn]{article}
+\PassOptionsToPackage{type=CC,modifier=by,version=4.0}{doclicense}
+\documentclass[conference,a4paper,flushend]{cs-techrep}
+\pdfoutput=1 % pdflatex hint for arxiv.org (within first 5 lines)
 
-% Packages
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
-\usepackage[english]{babel}
-\usepackage{geometry}
-\geometry{margin=2cm, columnsep=0.7cm} 
-\usepackage{times} 
+% Class cs-techrep.cls loads biblatex / biber with predefined options
+\addbibresource{embedded.bib}       % its content is declared below, embedded within this tex-file
+\addbibresource{webdev_commons.bib} % includes REST, React, Angular, Vue, Svelte, Docker, AWS-*, Socket.IO, and many more!
+\addbibresource{cpn_all_all.bib}    % includes all previous CyberLytics@OTH-AW technical reports
 
-% Remove Later
-\usepackage{lipsum} 
+% ======================================================================
+% EDIT THESE:
 
-% Title
-\title{\huge \textbf{Development of a Web-Based Application for Prompt-Based Music Recommendation Optimization}}
-\author{Jonas Konzack, Mattis Schulte, Sebastian Kleber, Shober Akbari \\ \small \textit{Ostbayerische Technische Hochschule Amberg-Weiden}}
-\date{\small \today}
+\cstechrepAuthorListTex{Shober Akbari, Sebastian Kleber, Jonas Konzack, Mattis Schulte, Christoph P.\ Neumann\,\orcidlink{0000-0002-5936-631X}}
+\cstechrepAuthorListBib{Shober Akbari, Sebastian Kleber, Jonas Konzack, Mattis Schulte, Christoph P.\ Neumann}
+
+% Capitalization: https://capitalizemytitle.com/style/Chicago/
+\cstechrepTitleTex{Development of a Web-Based Cloud Application for Visualization of Music Recommendations}
+ % IF you need manual linebreaks in the titel, then clone the title without linebreaks for BibTeX:
+\cstechrepTitleBib{{\cstechrepTitleTex}}
+
+\cstechrepDepartment{CyberLytics\-/Lab at the Department of Electrical Engineering, Media, and Computer Science}
+%\cstechrepDepartment{CyberLytics\-/Lab an der Fakultät Elektrotechnik, Medien und Informatik} % DE
+\cstechrepInstitution{Ostbayerische Technische Hochschule Amberg\-/Weiden}
+\cstechrepAddress{Amberg, Germany}
+%\cstechrepAddress{Amberg, Deutschland} % DE
+\cstechrepType{Concept Paper}
+%\cstechrepType{Konzeptpapier} % DE
+\cstechrepYear{2026}
+\cstechrepMonth{05}
+\cstechrepNumber{CL-CP-\cstechrepYear{}-42}
+\cstechrepLang{english}  % en-US
+
+
+% DO NOT DELETE THIS:
+\filecontentsForceExpansion|[] % force command expansion inside a filecontents* environment
+\begin{filecontents*}[overwrite]{selfref.bib}
+    @TECHREPORT{selfref,
+        author = {|cstechrepAuthorListBib},
+        title  = {\cstechrepTitleBib},
+        institution = {\cstechrepInstitution, \cstechrepDepartment},
+        type   = {\cstechrepType},
+        number = {\cstechrepNumber},
+        year   = {|cstechrepYear},
+        month  = {|cstechrepMonth},
+        langid  = {|cstechrepLang},
+    }
+\end{filecontents*}
+
+% ======================================================================
+% EDIT THIS:
+
+\begin{filecontents}[overwrite]{embedded.bib}
+@online{ieee2015howto,
+    author = {Michael Shell},
+    title = {How to Use the {IEEEtran} \LaTeX\ Class},
+    url = {http://mirrors.ctan.org/macros/latex/contrib/IEEEtran/IEEEtran_HOWTO.pdf},
+    year = {2015}
+}
+@online{ieee2018formattingrules,
+    author = {{IEEE}},
+    title = {Conference Template and Formatting Specifications},
+    url = {https://www.ieee.org/content/dam/ieee-org/ieee/web/org/conferences/Conference-template-A4.doc},
+    year = {2018}
+}
+@online{iaria2014formattingrules,
+    author = {{IARIA}},
+    title = {Formatting Rules},
+    url = {http://www.iaria.org/formatting.doc},
+    year = {2014}
+}
+@online{iaria2009editorialrules,
+    _author = {Cosmin Dini},
+    author = {{IARIA}},
+    title = {Editorial Rules},
+    url = {https://www.iaria.org/editorialrules.html},
+    year = {2009}
+}
+@online{languagetool,
+    author = {{LanguageTooler GmbH}},
+    title  = {{LanguageTool: AI-based grammar checker}},
+    url    = {https://languagetool.org/overleaf}
+}
+@online{overleaf,
+    author = {{Digital Science UK Limited}},
+    title  = {{Overleaf}},
+    url    = {https://www.overleaf.com}
+}
+\end{filecontents}
+
+\usepackage{fontawesome} % i.a., \faWarning{}
+\usepackage{relsize}     % i.a., \textsmaller{...}
+\usepackage{lipsum}      % for blindtext
+
+% For the types of users diagram (like an organigram / org chart)
+\usepackage[edges]{forest} % = pgf/TikZ-based package for drawing trees
+\usetikzlibrary{fit}
+
+% ======================================================================
+
+% Prevent a page break before an itemize list, because we will use them
+% for user stories / acceptance criteria:
+\makeatletter
+\@beginparpenalty=10000
+\makeatother
+
+% cf. https://ctan.org/pkg/acronym
+% Usage:
+% singular, within sentence       = \ac{gui}
+% singular, beginning of sentence = \Ac{gui}
+% plural, within sentence         = \acp{gui}
+% plural, beginning of sentence   = \Acp{gui}
+\begin{acronym}
+    \acro{gui}[GUI]{Graphical User Interface}
+    \acro{ide}[IDE]{Integrated Development Environment}
+\end{acronym}
+
+% https://www.silbentrennung24.de/
+% https://www.hyphenation24.com/
+\hyphenation{block-chain block-chains Ethe-re-um}
 
 \begin{document}
+\selectlanguage{\cstechrepLang}
 
+\maketitle
+
+\begin{abstract}
+Music streaming platforms like Spotify rely on complex recommendation algorithms that operate in high-dimensional embedding spaces, often creating a "black box"{} effect where users cannot understand how and why certain songs are suggested. 
+This paper presents a web-based cloud application designed to visualize these abstract music embedding spaces, making recommendation mechanisms more transparent and interpretable. 
+By mapping songs as points in a visual space—where distances represent musical similarity derived from publicly available playlists— users can explore the underlying structure of recommendation algorithms. 
+The platform transforms algorithmic recommendations into an interactive, exploratory experience, allowing users to understand and navigate their musical landscape with a different point of view.
+\end{abstract}
+
+\begin{IEEEkeywords}
+music recommendation systems, embedding visualization, algorithmic transparency, interactive data exploration, cloud-based application
+\end{IEEEkeywords}
+
+
+\section{Introduction}
+
+Modern music streaming services have changed how  people discover new music. 
+Instead of manual discovery, recommendation algorithms serve millions of song suggestions daily. 
+These systems typically represent songs as vectors in high-dimensional embedding spaces where similar songs cluster together primarily based on user-created playlists. 
+However, this sophisticated machinery remains invisible to end users, who experience only the final outputs: personalized playlists or algorithmic suggestions.
+When a platform recommends a song, the underlying reasoning—the mathematical relationships that deemed it "similar" to one's preferences—remains hidden. 
+Users are left to trust the algorithm without understanding its logic, limiting their ability to engage critically with the recommendations they receive.
+
+
+\subsection{Motivation}
+
+The primary motivation for this work stems from the "black box" problem described above and its consequences for music discovery and diversity.
+
+\subsubsection{Consequences of Opacity}
+The lack of transparency in recommendation systems creates harm beyond user confusion. Algorithmic biases can marginalize niche genres and underrepresented artists, as systems trained predominantly on mainstream listening patterns may fail to surface diverse content. 
+Users have no mechanism to identify or challenge these biases, nor can they understand whether recommendations reflect their genuine preferences or merely reinforce existing algorithmic assumptions. This asymmetry of knowledge—where platforms understand user behavior but users cannot understand platform logic—represents a fundamental imbalance in the streaming ecosystem.
+
+\subsubsection{Why Visualization?}
+While textual explanations provide surface-level justification, spatial visualization offers qualitatively different insight. 
+Embedding spaces encode the complete relational structure underlying recommendations—not just individual song-to-song connections, but the entire topology of musical similarity as perceived by the algorithm. 
+By making this structure visually explorable, users can identify clusters, detect outliers, recognize patterns in their own listening habits, and critically assess whether the algorithmic "map" aligns with their understanding of musical relationships.
+
+\subsubsection{Democratic Access and Broader Impact}
+Existing visualization research remains confined to academic papers, inaccessible to general users. By building a public, web-based platform using openly available playlist data, we democratize access to recommendation system internals. 
+This work serves multiple constituencies: casual listeners gain exploratory tools for music discovery, educators can use the platform to teach algorithmic concepts, and researchers can study user interaction with embedding spaces. 
+We aim to contribute to the broader movement for algorithmic transparency and user empowerment in an increasingly algorithm-mediated world.
+
+
+\subsection{Unique Selling Proposition}
+
+Our project offers three key differentiators:
+
+\textbf{Open-Source Transparency:} Unlike proprietary streaming platforms, we release the complete codebase under an open-source license, enabling community scrutiny, contribution, and extension. All algorithms, from embedding generation to visualization, are publicly documented and reproducible.
+
+\textbf{User-First Design:} While academic visualization research prioritizes technical accuracy, we emphasize user experience and accessibility. The platform is designed for general music listeners, making algorithmic transparency practically useful rather than theoretically possible.
+
+These characteristics position the project at the intersection of open science, user empowerment, and practical design—bridging the gap between academic research and public accessibility.
+
+\section{Related Work}
+
+Research on algorithmic recommendation systems has demonstrated their significant influence on consumption patterns. Anderson et al. \cite{anderson2020algorithmic} analyzed how Spotify's recommendation algorithms affect listening diversity, revealing that algorithmic curation can both expand and constrain musical exposure. However, their analysis focused on aggregate platform-level effects rather than providing individual users with tools to understand these mechanisms—a gap our visualization approach aims to address.
+
+
+\section{Requirements}
+
+In case of user stories (agile) use the definition of ready (DoR) \faWarning{} that I provided you in the exercise sheet as checklist for the quality of your user stories. In case of use cases (traditional) use at least the elementary business process (EBP) test and the boss test as quality checks.
+
+You might group the user stories or use cases by the MuSCoW \faWarning{} method.
+For both styles, each functional requirement should have a compact title that represents an action.
+
+The user story format \faWarning{} is: As a [type of user], I want [an action] so that [a benefit / a value]. However, the user story is incomplete without a list of acceptance criteria \faWarning{}, which could be specified in a semi-structured Given-When-Then format. Apply user story splitting \faWarning{} method for right sizing your user stories.
+
+\subsection{MUST}
+
+\begin{enumerate}[{US}1]
 	
-	\twocolumn[
-	\begin{@twocolumnfalse}
-		\maketitle
-		\begin{abstract}
-			A web-based application that recommends music to users based on prompts in natural language, with autoplay for unlimited playing.
-		\end{abstract}
-		\vspace{2em}
-	\end{@twocolumnfalse}
-	]
-	
-	% Two Column Layout –––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––
-	\section{Introduction}
-	Was die idee wie (sicht) nutzer maybe
-	
-		
-	\section{Background}
-	\lipsum[1-2]
-	
-	\section{Problem Statement}
-	Was die Challenge => Music mit sprache beschreiben und wiedergeben etc
-	
-	\section{Objectives}
-	\begin{itemize}
-		\item Web Interface: Detailed description.
-		\item Web Backend: Detailed description.
-		\item Storage: Detailed description.
-		\item SLM: Detailed description..
-	\end{itemize}
-	
-	\section{Methodology}
-	Jo wir nehmen öffentliche Playlists und so dies das
-	
-	\section{Expected Impact}
-	geile sache entwicklen und so.
-	
-	\section{Conclusion}
-	Wird geil und veröffentlicht => Open Source und so
-	
+\item \textbf{Display Available Drivers}: As a passenger, I want several available drivers to be displayed so that I can choose the most suitable option for me.
+	\begin{enumerate}
+	\item Given the app has the passenger's location as GPS coordinates, accessed from the mobile phone sensors
+	\item When the passenger clicks the button to display available drivers
+	\item And there are drivers that were online within the last 20 minutes and don’t have an ongoing ride
+	\item Then a HTML list of available drivers is presented to the passenger
+	\item And the app shows only 5 drivers that are closest to the passenger
+	\end{enumerate}
+
+\item \textbf{Compact Story Title}: As a [type of user], I want [an action] so that [a benefit / a value].
+	\begin{enumerate}
+	\item Acceptance criteria V (input / start data / Given...)
+	\item Acceptance criteria W (key action / When...)
+	\item Acceptance criteria X (business rules / And...)
+	\item Acceptance criteria Y (output / Then...)
+	\item Acceptance criteria Z (result verification / And...)
+	\end{enumerate}
+
+\end{enumerate}
+
+$\ldots$
+
+\subsection{SHOULD}
+$\ldots$
+\subsection{COULD}
+$\ldots$
+\subsection{WONT}
+$\ldots$
+
+\section{Proposed Technology Stack}
+
+
+
+% ======== References =========
+\sloppy
+\printbibliography[notcategory=selfref]
+
 \end{document}
