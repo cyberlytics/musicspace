@@ -11,10 +11,10 @@
 % EDIT THESE:
 
 \cstechrepAuthorListTex{Shober Akbari, Sebastian Kleber, Jonas Konzack, Mattis Schulte, Christoph P.\ Neumann\,\orcidlink{0000-0002-5936-631X}}
-\cstechrepAuthorListBib{Shober Akbari, Sebastian Kleber, Jonas Konzack, Mattis Schulte, Christoph P.\ Neumann}
+\cstechrepAuthorListBib{Shober Akbari and Sebastian Kleber and Jonas Konzack and Mattis Schulte and Christoph P. Neumann}
 
 % Capitalization: https://capitalizemytitle.com/style/Chicago/
-\cstechrepTitleTex{Development of a Web-Based Cloud Application for Visualization of Music Recommendations}
+\cstechrepTitleTex{Mapping Music Recommendations: A Web-Based Visualization Approach}
  % IF you need manual linebreaks in the titel, then clone the title without linebreaks for BibTeX:
 \cstechrepTitleBib{{\cstechrepTitleTex}}
 
@@ -104,14 +104,10 @@
 \makeatother
 
 % cf. https://ctan.org/pkg/acronym
-% Usage:
-% singular, within sentence       = \ac{gui}
-% singular, beginning of sentence = \Ac{gui}
-% plural, within sentence         = \acp{gui}
-% plural, beginning of sentence   = \Acp{gui}
 \begin{acronym}
     \acro{gui}[GUI]{Graphical User Interface}
     \acro{ide}[IDE]{Integrated Development Environment}
+    \acro{spa}[SPA]{Single-Page Application}
 \end{acronym}
 
 % https://www.silbentrennung24.de/
@@ -124,10 +120,11 @@
 \maketitle
 
 \begin{abstract}
-Music streaming platforms like Spotify rely on complex recommendation algorithms that operate in high-dimensional embedding spaces, often creating a "black box"{} effect where users cannot understand how and why certain songs are suggested. 
-This paper presents a web-based cloud application designed to visualize these abstract music embedding spaces, making recommendation mechanisms more transparent and interpretable. 
-By mapping songs as points in a visual space—where distances represent musical similarity derived from publicly available playlists— users can explore the underlying structure of recommendation algorithms. 
-The platform transforms algorithmic recommendations into an interactive, exploratory experience, allowing users to understand and navigate their musical landscape with a different point of view.
+Music streaming platforms like Spotify rely on complex recommendation algorithms that operate in high-dimensional embedding spaces, often creating a ``black box'' effect where users cannot understand how and why certain songs are suggested.
+This paper presents a web-based cloud application designed to visualize these abstract music embedding spaces, making recommendation mechanisms more transparent and interpretable.
+Songs are mapped as points in a two-dimensional visual space derived from publicly available playlists, where spatial proximity reflects musical similarity and visual depth reflects popularity.
+Region labels are derived from playlist names, surfacing the vocabulary listeners themselves use to describe music, and a unified search interface accepts artist names, song titles, and descriptive phrases alike.
+The platform transforms algorithmic recommendation into an interactive, exploratory experience, allowing users to understand and navigate their musical landscape from a different point of view.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -137,30 +134,35 @@ music recommendation systems, embedding visualization, algorithmic transparency,
 
 \section{Introduction}
 
-Modern music streaming services have changed how  people discover new music. 
-Instead of manual discovery, recommendation algorithms serve millions of song suggestions daily. 
-These systems typically represent songs as vectors in high-dimensional embedding spaces where similar songs cluster together primarily based on user-created playlists. 
+Modern music streaming services have changed how people discover new music.
+Instead of manual discovery, recommendation algorithms serve millions of song suggestions daily.
+These systems typically represent songs as vectors in high-dimensional embedding spaces where similar songs cluster together primarily based on user-created playlists.
 However, this sophisticated machinery remains invisible to end users, who experience only the final outputs: personalized playlists or algorithmic suggestions.
-When a platform recommends a song, the underlying reasoning—the mathematical relationships that deemed it "similar" to one's preferences—remains hidden. 
+When a platform recommends a song, the underlying reasoning---the mathematical relationships that deemed it ``similar'' to one's preferences---remains hidden.
 Users are left to trust the algorithm without understanding its logic, limiting their ability to engage critically with the recommendations they receive.
 
 
 \subsection{Motivation}
 
-The primary motivation for this work stems from the "black box" problem described above and its consequences for music discovery and diversity.
+The primary motivation for this work stems from the ``black box'' problem described above and its consequences for music discovery and diversity.
 
 \subsubsection{Consequences of Opacity}
-The lack of transparency in recommendation systems creates harm beyond user confusion. Algorithmic biases can marginalize niche genres and underrepresented artists, as systems trained predominantly on mainstream listening patterns may fail to surface diverse content. 
-Users have no mechanism to identify or challenge these biases, nor can they understand whether recommendations reflect their genuine preferences or merely reinforce existing algorithmic assumptions. This asymmetry of knowledge—where platforms understand user behavior but users cannot understand platform logic—represents a fundamental imbalance in the streaming ecosystem.
+The lack of transparency in recommendation systems creates harm beyond user confusion.
+When users cannot see why certain songs are suggested, they are left to rely on opaque systems whose decisions may appear arbitrary or manipulative.
+This lack of explainability can reduce trust, especially in a world where AI fatigue is increasing and users are becoming more skeptical of algorithmic decisions in everyday digital services.
+Recommendation systems may also reinforce mainstream listening patterns, marginalize niche genres, and limit exposure to underrepresented artists.
+Without insight into the logic behind recommendations, users have no practical way to identify these effects, question them, or decide whether the algorithmic view of their taste aligns with their own understanding.
 
 \subsubsection{Why Visualization?}
-While textual explanations provide surface-level justification, spatial visualization offers qualitatively different insight. 
-Embedding spaces encode the complete relational structure underlying recommendations—not just individual song-to-song connections, but the entire topology of musical similarity as perceived by the algorithm. 
-By making this structure visually explorable, users can identify clusters, detect outliers, recognize patterns in their own listening habits, and critically assess whether the algorithmic "map" aligns with their understanding of musical relationships.
+While textual explanations provide surface-level justification, spatial visualization offers qualitatively different insight.
+Embedding spaces encode the complete relational structure underlying recommendations---not just individual song-to-song connections, but the entire topology of musical similarity as perceived by the algorithm.
+By making this structure visually explorable, users can identify clusters, detect outliers, recognize patterns in their own listening habits, and critically assess whether the algorithmic ``map'' aligns with their understanding of musical relationships.
+A spatial interface also exposes the parts of the catalog that ranked feeds tend to suppress: regions of low popularity, stylistic adjacencies that lie outside a user's established profile, and the boundaries between clusters where genres meet.
 
 \subsubsection{Democratic Access and Broader Impact}
-Existing visualization research remains confined to academic papers, inaccessible to general users. By building a public, web-based platform using openly available playlist data, we democratize access to recommendation system internals. 
-This work serves multiple constituencies: casual listeners gain exploratory tools for music discovery, educators can use the platform to teach algorithmic concepts, and researchers can study user interaction with embedding spaces. 
+Existing visualization research often remains confined to academic papers or specialized prototypes, making it inaccessible to general users.
+By building a public, web-based platform based on a corpus of publicly available playlist data, we aim to make the structure behind recommendation systems easier to inspect, explore, and discuss.
+This work serves multiple constituencies: casual listeners gain exploratory tools for music discovery, educators can use the platform to teach algorithmic concepts, and researchers can study user interaction with embedding spaces.
 We aim to contribute to the broader movement for algorithmic transparency and user empowerment in an increasingly algorithm-mediated world.
 
 
@@ -168,61 +170,118 @@ We aim to contribute to the broader movement for algorithmic transparency and us
 
 Our project offers three key differentiators:
 
-\textbf{Open-Source Transparency:} Unlike proprietary streaming platforms, we release the complete codebase under an open-source license, enabling community scrutiny, contribution, and extension. All algorithms, from embedding generation to visualization, are publicly documented and reproducible.
+\textbf{Open-Source Transparency:} Unlike proprietary streaming platforms, we release the complete codebase under an open-source license, enabling community scrutiny, contribution, and extension.
+All algorithms, from embedding generation to visualization, are publicly documented and reproducible.
 
-\textbf{User-First Design:} While academic visualization research prioritizes technical accuracy, we emphasize user experience and accessibility. The platform is designed for general music listeners, making algorithmic transparency practically useful rather than theoretically possible.
+\textbf{Behaviorally-Grounded Layout:} Spatial position on the map reflects similarity learned from real listening behavior---the co-occurrence of songs in user-curated playlists---rather than from editorial genre taxonomies or audio features.
+Region labels are derived from the names listeners give their playlists, surfacing the informal, situational vocabulary by which music is actually described.
 
-These characteristics position the project at the intersection of open science, user empowerment, and practical design—bridging the gap between academic research and public accessibility.
+\textbf{User-First Design:} While academic visualization research prioritizes technical accuracy, we emphasize user experience and accessibility.
+The platform is designed for general music listeners, making algorithmic transparency practically useful rather than theoretically possible.
+
+These characteristics position the project at the intersection of open science, user empowerment, and practical design---bridging the gap between academic research and public accessibility.
+
 
 \section{Related Work}
 
-Research on algorithmic recommendation systems has demonstrated their significant influence on consumption patterns. Anderson et al. \cite{anderson2020algorithmic} analyzed how Spotify's recommendation algorithms affect listening diversity, revealing that algorithmic curation can both expand and constrain musical exposure. However, their analysis focused on aggregate platform-level effects rather than providing individual users with tools to understand these mechanisms—a gap our visualization approach aims to address.
-
+Research on algorithmic recommendation systems has demonstrated their significant influence on consumption patterns.
+Anderson et al.\ \cite{anderson2020algorithmic} analyzed how Spotify's recommendation algorithms affect listening diversity, revealing that algorithmic curation can both expand and constrain musical exposure.
+However, their analysis focused on aggregate platform-level effects rather than providing individual users with tools to understand these mechanisms---a gap our visualization approach aims to address.
 
 \section{Requirements}
 
-In case of user stories (agile) use the definition of ready (DoR) \faWarning{} that I provided you in the exercise sheet as checklist for the quality of your user stories. In case of use cases (traditional) use at least the elementary business process (EBP) test and the boss test as quality checks.
-
-You might group the user stories or use cases by the MuSCoW \faWarning{} method.
-For both styles, each functional requirement should have a compact title that represents an action.
-
-The user story format \faWarning{} is: As a [type of user], I want [an action] so that [a benefit / a value]. However, the user story is incomplete without a list of acceptance criteria \faWarning{}, which could be specified in a semi-structured Given-When-Then format. Apply user story splitting \faWarning{} method for right sizing your user stories.
+Functional requirements are presented as agile user stories and grouped by the MoSCoW prioritization method.
+Each user story follows the format ``As a [type of user], I want [an action] so that [a benefit / a value]'' and is supplemented by acceptance criteria in Given--When--Then form.
 
 \subsection{MUST}
 
 \begin{enumerate}[{US}1]
-	
-\item \textbf{Display Available Drivers}: As a passenger, I want several available drivers to be displayed so that I can choose the most suitable option for me.
-	\begin{enumerate}
-	\item Given the app has the passenger's location as GPS coordinates, accessed from the mobile phone sensors
-	\item When the passenger clicks the button to display available drivers
-	\item And there are drivers that were online within the last 20 minutes and don’t have an ongoing ride
-	\item Then a HTML list of available drivers is presented to the passenger
-	\item And the app shows only 5 drivers that are closest to the passenger
-	\end{enumerate}
 
-\item \textbf{Compact Story Title}: As a [type of user], I want [an action] so that [a benefit / a value].
-	\begin{enumerate}
-	\item Acceptance criteria V (input / start data / Given...)
-	\item Acceptance criteria W (key action / When...)
-	\item Acceptance criteria X (business rules / And...)
-	\item Acceptance criteria Y (output / Then...)
-	\item Acceptance criteria Z (result verification / And...)
-	\end{enumerate}
+\item \textbf{Explore the Catalog Map}: As a music listener, I want to navigate a visual map of the song catalog so that I can discover music and understand relationships between songs.
+    \begin{enumerate}
+    \item Given the application has loaded the music map
+    \item When the user pans or zooms through the map
+    \item Then the visible area updates smoothly
+    \item And songs with similar musical contexts appear visually close together
+    \item And song popularity is represented by vertical placement, with popular songs appearing higher and lesser-known songs becoming visible when the user zooms in
+    \end{enumerate}
 
 \end{enumerate}
 
-$\ldots$
-
 \subsection{SHOULD}
-$\ldots$
+
+\begin{enumerate}[{US}1]
+\setcounter{enumi}{1}
+
+\item \textbf{Search the Music Map}: As a user, I want to search for artists, songs, or descriptive terms so that I can quickly find relevant places on the map.
+    \begin{enumerate}
+    \item Given the user is viewing the application
+    \item When the user enters a search term
+    \item Then matching songs, artists, or regions are shown
+    \item And the view automatically moves to the most relevant matching place on the map
+    \end{enumerate}
+
+\item \textbf{Understand Map Regions}: As a user, I want visible labels for meaningful areas of the map so that I can better understand what kind of music I am looking at.
+    \begin{enumerate}
+    \item Given the user is exploring the map
+    \item When the user zooms in or out
+    \item Then region labels appropriate to the current view are shown
+    \item And the labels help describe the musical character of nearby songs
+    \item And the map remains readable without too many overlapping labels
+    \end{enumerate}
+
+\item \textbf{Show Related Neighbors}: As a listener, I want to see closely related songs when I click on a cover so that I can better understand how songs are related and continue exploring similar music.
+    \begin{enumerate}
+    \item Given the user is viewing song covers on the map
+    \item When the user clicks on a cover
+    \item Then the selected song is highlighted
+    \item And closely related neighboring songs are visually emphasized
+    \item And the user can continue exploring from the selected song and its neighbors
+    \end{enumerate}
+
+\end{enumerate}
+
 \subsection{COULD}
-$\ldots$
+
+\begin{enumerate}[{US}1]
+\setcounter{enumi}{4}
+
+\item \textbf{Preview a Track}: As a listener, I want to hear a short demo when hovering over a cover so that I can quickly sample music while exploring the map.
+    \begin{enumerate}
+    \item Given the user is viewing song covers on the map
+    \item When the user hovers over a cover
+    \item Then a short preview of the track is played, if available
+    \item And the preview stops when the user moves away from the cover
+    \end{enumerate}
+
+\item \textbf{Use Semantic Search Queries}: As a user, I want the search to understand the meaning of my query so that I can describe what I want more naturally.
+    \begin{enumerate}
+    \item Given the user is using the search function
+    \item When the user enters a descriptive query such as ``calm electronic music without jazz''
+    \item Then the results reflect the intended meaning of the query
+    \item And excluded concepts, such as jazz in this example, are not treated as positive search terms
+    \end{enumerate}
+
+\end{enumerate}
+
 \subsection{WONT}
-$\ldots$
+
+The following are explicitly out of scope for this project:
+\begin{itemize}
+    \item Personalized recommendations based on individual user interactions.
+    \item Full music streaming functionality.
+    \item A complete or real-time representation of every song available on commercial music platforms.
+    \item Native mobile applications.
+\end{itemize}
+
 
 \section{Proposed Technology Stack}
 
+\textbf{Offline Pipeline.}
+\textbf{Storage and Delivery.}
+\textbf{Backend.}
+\textbf{Front End.}
+\textbf{Deployment.}
 
 
 % ======== References =========
