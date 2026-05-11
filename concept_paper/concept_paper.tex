@@ -279,6 +279,8 @@ The following are explicitly out of scope for this project:
 
 \textbf{Offline Pipeline.}
 \textbf{Storage and Delivery.}
+Combining abstract embedding space search with full-text search in a single database presents significant performance challenges. 
+To address this problem, we propose a dual-database architecture: a PostgreSQL database for metadata storage and relational queries, complemented by a pgvector-enabled database for efficient storage and retrieval of song embeddings. This separation allows each system to be optimized for its specific workload, ensuring both fast semantic search through vector similarity and precise metadata filtering when needed.
 \textbf{Backend.}
 \textbf{Front End.}
 \textbf{Deployment.}
