@@ -191,13 +191,13 @@ However, their analysis focused on aggregate platform-level effects rather than 
 \section{Requirements}
 
 Functional requirements are presented as agile user stories and grouped by the MoSCoW prioritization method.
-Each user story follows the format ``As a [type of user], I want [an action] so that [a benefit / a value]'' and is supplemented by acceptance criteria in Given--When--Then form.
+Each user story follows the format ``I want [an action] so that [a benefit / a value]'' and is supplemented by acceptance criteria in Given--When--Then form.
 
 \subsection{MUST}
 
 \begin{enumerate}[{US}1]
 
-\item \textbf{Explore the Catalog Map}: As a music listener, I want to navigate a visual map of the song catalog so that I can discover music and understand relationships between songs.
+\item \textbf{Explore the Catalog Map}: I want to navigate a visual map of the song catalog so that I can discover music and understand relationships between songs.
     \begin{enumerate}
     \item Given the application has loaded the music map
     \item When the user pans or zooms through the map
@@ -213,7 +213,7 @@ Each user story follows the format ``As a [type of user], I want [an action] so 
 \begin{enumerate}[{US}1]
 \setcounter{enumi}{1}
 
-\item \textbf{Search the Music Map}: As a user, I want to search for artists, songs, or descriptive terms so that I can quickly find relevant places on the map.
+\item \textbf{Search the Music Map}: I want to search for artists, songs, or descriptive terms so that I can quickly find relevant places on the map.
     \begin{enumerate}
     \item Given the user is viewing the application
     \item When the user enters a search term
@@ -221,7 +221,7 @@ Each user story follows the format ``As a [type of user], I want [an action] so 
     \item And the view automatically moves to the most relevant matching place on the map
     \end{enumerate}
 
-\item \textbf{Understand Map Regions}: As a user, I want visible labels for meaningful areas of the map so that I can better understand what kind of music I am looking at.
+\item \textbf{Understand Map Regions}: I want visible labels for meaningful areas of the map so that I can better understand what kind of music I am looking at.
     \begin{enumerate}
     \item Given the user is exploring the map
     \item When the user zooms in or out
@@ -230,7 +230,7 @@ Each user story follows the format ``As a [type of user], I want [an action] so 
     \item And the map remains readable without too many overlapping labels
     \end{enumerate}
 
-\item \textbf{Show Related Neighbors}: As a listener, I want to see closely related songs when I click on a cover so that I can better understand how songs are related and continue exploring similar music.
+\item \textbf{Show Related Neighbors}: I want to see closely related songs when I click on a cover so that I can better understand how songs are related and continue exploring similar music.
     \begin{enumerate}
     \item Given the user is viewing song covers on the map
     \item When the user clicks on a cover
@@ -246,7 +246,7 @@ Each user story follows the format ``As a [type of user], I want [an action] so 
 \begin{enumerate}[{US}1]
 \setcounter{enumi}{4}
 
-\item \textbf{Preview a Track}: As a listener, I want to hear a short demo when hovering over a cover so that I can quickly sample music while exploring the map.
+\item \textbf{Preview a Track}: I want to hear a short demo when hovering over a cover so that I can quickly sample music while exploring the map.
     \begin{enumerate}
     \item Given the user is viewing song covers on the map
     \item When the user hovers over a cover
@@ -254,7 +254,7 @@ Each user story follows the format ``As a [type of user], I want [an action] so 
     \item And the preview stops when the user moves away from the cover
     \end{enumerate}
 
-\item \textbf{Use Semantic Search Queries}: As a user, I want the search to understand the meaning of my query so that I can describe what I want more naturally.
+\item \textbf{Use Semantic Search Queries}: I want the search to understand the meaning of my query so that I can describe what I want more naturally.
     \begin{enumerate}
     \item Given the user is using the search function
     \item When the user enters a descriptive query such as ``calm electronic music without jazz''
@@ -277,15 +277,22 @@ The following are explicitly out of scope for this project:
 
 \section{Proposed Technology Stack}
 
-\textbf{Offline Pipeline.}
-\textbf{Storage and Delivery.}
-Combining abstract embedding space search with full-text search in a single database presents significant performance challenges. 
-To address this problem, we propose a dual-database architecture: a PostgreSQL database for metadata storage and relational queries, complemented by a pgvector-enabled database for efficient storage and retrieval of song embeddings. This separation allows each system to be optimized for its specific workload, ensuring both fast semantic search through vector similarity and precise metadata filtering when needed.
+\textbf{Offline pipeline.}
+A Python pipeline ingests publicly available playlist data, learns song embeddings from playlist co-occurrence, projects the embeddings into two dimensions for map coordinates, and derives region labels from aggregated playlist names. The outputs (metadata, embeddings, 2D coordinates, labels) are written to the storage layer.
+
+\textbf{Storage and delivery.}
+To support both text search and semantic similarity search efficiently, we use a dual-database setup:
+PostgreSQL for metadata and relational filtering, plus pgvector for vector storage and nearest-neighbor queries.
+
 \textbf{Backend.}
-\textbf{Front End.}
+A small FastAPI REST service provides the front end with:
+a combined text-based and vector-similarity search, and nearest-neighbor lookup for a selected song. Static assets such as map tiles are served directly from object storage / nginx.
+
+\textbf{Front end.}
+A vanilla JavaScript \ac{spa} renders the map in WebGL using Three.js to support smooth pan/zoom and interactive cover selection at dataset scale.
+
 \textbf{Deployment.}
-
-
+The backend service and databases are containerized with Docker and deployed via Docker Compose, or alternatively Kubernetes, on a single small cloud instance.
 % ======== References =========
 \sloppy
 \printbibliography[notcategory=selfref]
