@@ -9,6 +9,16 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./catchyname-backend/Postgres/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+  
+  backend:
+    build: ./catchyname-backend
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    env_file:
+      - .env.example
+
 
 volumes:
   pgdata:
