@@ -1,0 +1,19 @@
+/* style.css */
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: black;
+  font-family: Arial, sans-serif;
+}
+
+#title {
+  position: absolute;
+  top: 20px;
+  width: 100%;
+  text-align: center;
+  z-index: 10;
+  color: white;
+  font-size: 32px;
+  font-weight: bold;
+}
