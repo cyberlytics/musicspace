@@ -788,9 +788,6 @@ pyrightconfig.json
 /test/version_tmp/
 /tmp/
 
-# Used by dotenv library to load environment variables.
-# .env
-
 # Ignore Byebug command history file.
 .byebug_history
 
@@ -855,3 +852,6 @@ $RECYCLE.BIN/
 # End of https://www.toptal.com/developers/gitignore/api/c,c++,java,perl,ruby,cmake,linux,macos,perl6,csharp,python,windows,powershell
 
 .idea/
+
+# uv
+uv.lock
