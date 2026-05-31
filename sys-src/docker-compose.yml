@@ -1,4 +1,5 @@
 services:
+
   db:
     image: pgvector/pgvector:pg17
     container_name: pgvector-db
@@ -11,7 +12,9 @@ services:
       - ./catchyname-backend/Postgres/schema.sql:/docker-entrypoint-initdb.d/schema.sql
   
   backend:
-    build: ./catchyname-backend
+    build:
+      context: ./catchyname-backend
+      dockerfile: Dockerfile
     ports:
       - "8000:8000"
     depends_on:
@@ -19,6 +22,12 @@ services:
     env_file:
       - .env.example
 
+  frontend:
+    build:
+      context: ./catchyname-frontend
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"
 
 volumes:
   pgdata:
