@@ -12,7 +12,7 @@ CREATE TABLE tracks (
     popularity real,
     x_coord real,
     y_coord real,
-    embedding vector(128)
+    embedding vector(40)
 );
 
 -- storing regions 
