@@ -2,6 +2,9 @@ services:
   db:
     image: pgvector/pgvector:pg17
     container_name: pgvector-db
+    # Only test wise!!!!
+    ports:
+      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./catchyname-backend/Postgres/schema.sql:/docker-entrypoint-initdb.d/schema.sql
@@ -16,6 +19,18 @@ services:
       - db
     env_file:
       - .env
+
+  pipeline:
+    build:
+      context: ./catchyname-backend
+      dockerfile: pipeline/Dockerfile
+    restart: "no"
+    depends_on:
+      - db
+    env_file:
+      - .env
+    volumes:
+      - ./catchyname-backend/data:/app/data
 
 volumes:
   pgdata:
