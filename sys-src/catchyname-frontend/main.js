@@ -40,11 +40,12 @@ camera.position.set( 0, 0, 100 );
 
 const controls = new OrbitControls( camera, renderer.domElement );
 controls.enableRotate = false;
-//controls.mouseButtons = {
-//  LEFT: THREE.MOUSE.PAN,   // Linksklick verschiebt die Karte
-//  MIDDLE: THREE.MOUSE.DOLLY, // Mausrad zoomt
-//  RIGHT: THREE.MOUSE.NONE
-//};
+
+controls.mouseButtons = {
+  LEFT: THREE.MOUSE.PAN,
+  MIDDLE: THREE.MOUSE.DOLLY, // Mausrad zoomt
+  RIGHT: THREE.MOUSE.PAN     // verschiebt Karte
+};
 controls.update();
 
 const dummy2 = new THREE.Object3D();
