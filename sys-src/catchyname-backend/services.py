@@ -20,6 +20,13 @@ def insert_track(db: Session, data: TrackInsert):
     )
     db.commit()
 
+def delete_track(db: Session, track_uri: str):
+    db.execute(
+        text("DELETE FROM tracks WHERE track_uri = :track_uri"),
+        {"track_uri": track_uri}
+    )
+    db.commit()
+
 def fulltext_search(db: Session, query: str, limit: int = 10):
     """
     Fulltext Search over Songtitles and Artists
