@@ -26,3 +26,7 @@ def get_similar(track_uri: str, amount: int, db: Session = Depends(get_db)):
     RestAPI for Similarity Search
     """
     return services.find_similar_tracks(db, track_uri, amount)
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
