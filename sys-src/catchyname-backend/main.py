@@ -13,7 +13,7 @@ def insert_song(track: schemas.TrackInsert, db: Session = Depends(get_db)):
     services.insert_track(db, track)
     return {"status": "ok"}
 
-@app.get("/api/search?q={query}")
+@app.get("/api/search")
 def search_song(query: str, db: Session = Depends(get_db)):
     """
     RestAPI for Fulltext Search
@@ -24,7 +24,7 @@ def search_song(query: str, db: Session = Depends(get_db)):
 def get_titles_by_coords(x: float, y: float, size: float, min_pop: int = 0, max_pop: int = 100, db: Session = Depends(get_db)):
     return services.get_tracks_by_coords(db, x, y, size, min_pop, max_pop)
 
-@app.get("/api/neighbors/{id}?limit={n}")
+@app.get("/api/neighbors/{id}")
 def get_similar(id: str, limit: int, db: Session = Depends(get_db)):
     """
     RestAPI for Similarity Search
