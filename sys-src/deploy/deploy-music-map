@@ -23,11 +23,7 @@ rsync -a --delete \
 cd "$APP_DIR"
 
 docker compose --env-file .env -f compose.prod.yml config
-
 docker compose --env-file .env -f compose.prod.yml pull
-
 docker compose --env-file .env -f compose.prod.yml up -d --remove-orphans
-
 docker image prune -f
-
 docker compose --env-file .env -f compose.prod.yml ps
