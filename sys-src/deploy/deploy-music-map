@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_DIR="/opt/music-map"
+UPLOAD_DIR="/home/deploy/music-map-upload"
+
+if [ ! -f "$UPLOAD_DIR/compose.prod.yml" ]; then
+  echo "Missing $UPLOAD_DIR/compose.prod.yml"
+  exit 1
+fi
+
+if [ ! -f "$APP_DIR/.env" ]; then
+  echo "Missing $APP_DIR/.env"
+  exit 1
+fi
+
+mkdir -p "$APP_DIR"
+
+rsync -a --delete \
+  --exclude ".env" \
+  "$UPLOAD_DIR"/ "$APP_DIR"/
+
+cd "$APP_DIR"
+
+docker compose --env-file .env -f compose.prod.yml config
+
+docker compose --env-file .env -f compose.prod.yml pull
+
+docker compose --env-file .env -f compose.prod.yml up -d --remove-orphans
+
+docker image prune -f
+
+docker compose --env-file .env -f compose.prod.yml ps
