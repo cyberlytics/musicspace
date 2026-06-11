@@ -46,6 +46,23 @@ def fulltext_search(db: Session, query: str, limit: int = 10):
     )
     return result.mappings().all()
 
+def get_tracks_by_coords(db: Session, x: float, y: float, size: float, min_pop: int, max_pop: int) -> list:
+    """
+    Returns all tracks within a square bounding box.
+    (x, y) is the top-left corner, size is the side length.
+    """
+    result = db.execute(
+        text("""
+            SELECT track_uri, track_name, artist_name, artist_uri, album_uri, popularity, x_coord, y_coord
+            FROM tracks
+            WHERE x_coord >= :x AND x_coord <= :x_max
+              AND y_coord >= :y AND y_coord <= :y_max
+              AND popularity >= :min_pop AND popularity <= :max_pop
+        """),
+        {"x": x, "x_max": x + size, "y": y, "y_max": y + size, "min_pop": min_pop, "max_pop": max_pop}
+    )
+    return result.mappings().all()
+
 def find_similar_tracks(db: Session, track_uri: str, limit: int = 10):
     """
     Finding Similar Tracks via Similarity Search in Embedding Space
