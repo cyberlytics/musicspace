@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Configure SSH
         run: |
@@ -23,15 +23,27 @@ jobs:
           printf '%s\n' "${{ secrets.HETZNER_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
 
+          cat > ~/.ssh/config <<EOF
+          Host hetzner-deploy
+            HostName ${{ secrets.HETZNER_HOST }}
+            User ${{ secrets.HETZNER_USER }}
+            IdentityFile ~/.ssh/hetzner_deploy
+            IdentitiesOnly yes
+            AddressFamily inet6
+          EOF
+
+          chmod 600 ~/.ssh/config
+
       - name: Upload compose files
         run: |
-          rsync -az --delete \
-            -e "ssh -i ~/.ssh/hetzner_deploy" \
-            deploy/ \
-            ${{ secrets.HETZNER_USER }}@${{ secrets.HETZNER_HOST }}:/home/deploy/music-map-upload/
+          rsync -az --delete --delete-excluded \
+            --include='/compose.prod.yml' \
+            --include='/init/' \
+            --include='/init/***' \
+            --exclude='*' \
+            sys-src/deploy/ \
+            hetzner-deploy:/home/deploy/music-map-upload/
 
       - name: Run deployment
         run: |
-          ssh -i ~/.ssh/hetzner_deploy \
-            ${{ secrets.HETZNER_USER }}@${{ secrets.HETZNER_HOST }} \
-            "sudo /usr/local/bin/deploy-music-map"
+          ssh hetzner-deploy "sudo /usr/local/bin/deploy-music-map"
