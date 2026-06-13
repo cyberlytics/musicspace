@@ -49,6 +49,8 @@
 \usepackage{fontawesome} % i.a., \faWarning{}
 \usepackage{relsize}     % i.a., \textsmaller{...}
 \usepackage{lipsum}      % for blindtext
+\usepackage{tikz}        % drawings
+\usepackage{pgf-umlsd}   % diagrams
 
 % For the types of users diagram (like an organigram / org chart)
 \usepackage[edges]{forest} % = pgf/TikZ-based package for drawing trees
@@ -130,7 +132,7 @@ Research on algorithmic recommendation systems has demonstrated their significan
 Anderson et al.\ \cite{anderson2020algorithmic} analyzed how Spotify's recommendation algorithms affect listening diversity, revealing that algorithmic curation can both expand and constrain musical exposure.
 However, their analysis focused on aggregate platform-level effects rather than providing individual users with tools to understand these mechanisms---a gap our visualization approach aims to address.
 
-\newpage
+
 
 \section{Architectural Goals}
 
@@ -142,15 +144,65 @@ However, their analysis focused on aggregate platform-level effects rather than 
 
 \subsection{Application Tier}
 
-\subsubsection{REST API}
+    We decided to use Python for the backend because of its great data science ecosystem and easy-to-use FastAPI framework. 
+    It consists of three main parts: the RestAPI endpoints, the data processing pipeline, 
+    and a PostgreSQL database with the pgvector extension for persistent storage, full-text search, and vector similarity search.
+
+    \begin{figure}[h]
+    \centering
+    \begin{tikzpicture}
+        \tikzstyle{layer} = [rectangle, draw, minimum width=7cm, minimum height=1.2cm, align=center]
+
+        \node[layer, fill=blue!10]  (api)      at (0, 0)    {\textbf{REST API} \\ \small FastAPI Endpoints};
+        \node[layer, fill=gray!10]  (db)       at (0, -1.6) {\textbf{PostgreSQL + pgvector} \\ \small Persistent Storage};
+        \node[layer, fill=green!10] (pipeline) at (0, -3.2) {\textbf{Data Processing Pipeline} \\ \small Processing Logic};
+        
+        \draw[->] (api) -- (db);
+        \draw[<-] (db) -- (pipeline);
+    \end{tikzpicture}
+    \caption{Application Tier Architecture}
+    \label{fig:backend}
+    \end{figure}
+
+    \subsubsection{REST API}
+
+        The REST API is implemented using FastAPI, which provides a modern, 
+        high-performance interface for handling HTTP requests. It exposes several 
+        endpoints that interact with the database through SQLAlchemy, which manages 
+        database sessions and transactions. Additionally, Pydantic is used for data 
+        validation and serialization, ensuring type safety and preventing malformed 
+        data from being inserted into or read from the database.
+        \begin{figure}[h]
+        \centering
+        \scalebox{0.7}{%
+        \begin{sequencediagram}
+
+            \newthread{client}{\large Client}
+            \newinst[1.0]{api}{\large FastAPI}  
+            \newinst[1.0]{val}{\large Pydantic}    
+            \newinst[0.1]{db}{\large SQLAlchemy}   
+            \newinst[0.1]{pg}{\large PostgreSQL}
+
+            \begin{call}{client}{HTTP Request}{api}{HTTP Response}
+                \begin{call}{api}{TrackResponse()}{val}{returns object}
+                \end{call}
+                \begin{call}{api}{fulltext\_search()}{db}{result}
+                    \begin{call}{db}{SQL}{pg}{result}
+                    \end{call}
+                \end{call}
+            \end{call}
+        \end{sequencediagram}
+        }%
+        \caption{REST API Request Flow}
+        \label{fig:sequence}
+        \end{figure}
+    
+    \subsubsection{Data Ingestion Pipeline}
+
+    \subsubsection{Database Schema}
 
 
-\subsubsection{Data Ingestion Pipeline}
-
-\subsubsection{Database Schema}
-
-
-\subsection{Infrastructure and Deployment}
+    \subsection{Infrastructure and Deployment}
 
 \section{Discussion}
 
