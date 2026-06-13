@@ -9,34 +9,41 @@ document.body.appendChild( renderer.domElement );
 
 const camera = new THREE.OrthographicCamera(  window.innerWidth/ - 2,  window.innerWidth / 2, window.innerHeight / 2, window.innerHeight / - 2, 1, 1000 );
 
-camera.zoom = 1.5; 
+//camera.position.set( 0, 0, 100 );
+camera.zoom = 70; 
 camera.updateProjectionMatrix();
 scene.add( camera );
 
-const count = 2000;
-const geometry = new THREE.PlaneGeometry(5,5 );
+
+
+const MAX_SONGS = 40000;
+const geometry = new THREE.PlaneGeometry(2,2 );
+
+const outlineMaterial = new THREE.MeshBasicMaterial({color: 0x633333, side: THREE.DoubleSide, polygonOffset: true,
+  polygonOffsetFactor: 2,
+  polygonOffsetUnits: 2});
+const outlineMesh = new THREE.InstancedMesh(geometry, outlineMaterial, MAX_SONGS);
+outlineMesh.count = 0;
+outlineMesh.frustumCulled = false;
+scene.add(outlineMesh);
+
 const material = new THREE.MeshBasicMaterial({ color: 0x00ffcc, side: THREE.DoubleSide });
-const instancedMesh = new THREE.InstancedMesh(geometry, material, count);
-
-const dummy = new THREE.Object3D();
-
-// 2000 dummy objekte (songs) erstellen in der map
-for (let i=0; i < count; i++){           
-  const x = (Math.random() - 0.5) * 1200;
-  const y = (Math.random ()- 0.5) * 900;
-  const popularity = Math.random() *90;
-  const z = popularity;
-
-  dummy.position.set(x,y,z);
-  dummy.updateMatrix();
-  instancedMesh.setMatrixAt(i, dummy.matrix);
-
-
-}
-
+const instancedMesh = new THREE.InstancedMesh(geometry, material, MAX_SONGS);
+instancedMesh.count = 0;
+instancedMesh.frustumCulled = false;
 scene.add( instancedMesh );
 
-camera.position.set( 0, 0, 100 );
+
+const temp = new THREE.Object3D();
+const temp1 = new THREE.Object3D();
+
+let visible = 0;
+let reload = null;
+let latRequID = 0;
+
+let lastSquare = null;
+let lastZoom = null;
+let arrSongs = [];
 
 const controls = new OrbitControls( camera, renderer.domElement );
 controls.enableRotate = false;
@@ -48,40 +55,181 @@ controls.mouseButtons = {
 };
 controls.update();
 
-const dummy2 = new THREE.Object3D();
+async function updateSongsIfNeeded(){
+
+  const bounds = getBounds(camera);
+  const padded = addPadding(bounds,100);
+  const square = boundsToSquare(padded);
+  
+  if (!enoughChanged(square, lastSquare, 50)){
+    return null;
+  }
+
+  lastSquare = square;
+
+  //return renderSongs(arrSongs);
+  return await loadSongs();
+
+}
+
+async function loadSongs(){
+
+  const bounds = getBounds(camera);
+  const padded = addPadding(bounds,100);
+  const square = boundsToSquare(padded);
+  
+
+  const response = await fetch(`http://localhost:8000/api/titles/${square.x}/${square.y}?size=${square.size}`);
+  
+
+  if (!response.ok) {
+    throw new Error(`HTTP Fehler: ${response.status}`);
+  }
+  //console.log("Response:", response);
+
+  const data = await response.json();
+
+  //console.log("Data:", data);
+  //const response = await fetch(`/api/titles/${minX}/${minY}?size=${size}`);
+  //const data = await response.json();
+
+  return data;
+}
+
+function centerCamera(songs){
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
+  const maxCount = Math.min(songs.length, MAX_SONGS);
+
+  for (let i=0; i < maxCount; i++){
+    if (songs[i].x_coord < minX) minX = songs[i].x_coord;
+    if (songs[i].x_coord > maxX) maxX = songs[i].x_coord;
+    if (songs[i].y_coord < minY) minY = songs[i].y_coord;
+    if (songs[i].y_coord > maxY) maxY = songs[i].y_coord;
+
+  }
+
+  const centerX = (minX+maxX) / 2;
+  const centerY = (minY+maxY) / 2;
+
+  camera.position.set(centerX,centerY,100);
+  camera.updateProjectionMatrix();
+  controls.target.set(centerX,centerY,0);
+  controls.update();
+
+}
+
+function getBounds(camera){
+  const currentZoom = camera.zoom;
+  const minX = camera.position.x + (camera.left / currentZoom);
+  const minY = camera.position.y + (camera.bottom / currentZoom);
+  const maxX = camera.position.x + (camera.right / currentZoom);
+  const maxY = camera.position.y + (camera.top / currentZoom);
+  //const size = maxX - minX;
+  
+  return {minX,minY,maxX,maxY};
+}
+
+function addPadding(bounds, padding = 100){
+  return {
+    minX: bounds.minX - padding,
+    minY: bounds.minY - padding,
+    maxX: bounds.maxX + padding,
+    maxY: bounds.maxY + padding,
+  };
+}
+
+function enoughChanged(nextSquare, prevSquare, tolerance = 50){
+  if (!prevSquare) return true;
+
+  return (Math.abs(nextSquare.x - prevSquare.x) > tolerance || Math.abs(nextSquare.y - prevSquare.y) > tolerance || Math.abs(nextSquare.size - prevSquare.size) > tolerance);
+}
+
+function boundsToSquare(bounds){
+  const size= Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY);
+
+  return{x: bounds.minX,y: bounds.minY, size};
+}
+
+function adaptSizeSong(song){
+  const min = 0.01;
+  const popFactor = song.popularity / 100;
+  
+
+  return min + popFactor * 0.2;
+}
+
+function renderSongs(){
+  let songs = arrSongs;
+  const maxCount = Math.min(songs.length, MAX_SONGS);
+  instancedMesh.count = maxCount;
+  outlineMesh.count = maxCount;
+  const requPop = 1000 / camera.zoom;
+
+  for (let i = 0; i < maxCount; i++) {
+    const song = songs[i];
+
+    if (song.popularity < requPop){
+      temp.position.set(song.x_coord, song.y_coord, 0);
+      temp.scale.set(0,0,0);
+      temp.updateMatrix();
+      instancedMesh.setMatrixAt(i, temp.matrix);
+      outlineMesh.setMatrixAt(i, temp.matrix);
+    }
+    else if (song.popularity >= requPop){
+      const size = adaptSizeSong(song);
+      const z = (song.popularity / 100) * 5 + 0.5;
+
+      temp.position.set(song.x_coord, song.y_coord, z);
+      temp.scale.set(size * 1.05, size * 1.05, 1);
+      temp.updateMatrix(); 
+      outlineMesh.setMatrixAt(i, temp.matrix);
+
+      temp.position.set(song.x_coord, song.y_coord, z + 0.00000001);
+      temp.scale.set(size, size, 1);
+      temp.updateMatrix();
+      instancedMesh.setMatrixAt(i, temp.matrix);
+    }
+  }
+  outlineMesh.instanceMatrix.needsUpdate = true;
+  instancedMesh.instanceMatrix.needsUpdate = true;
+}
+
+
+async function init() {
+  try{
+    arrSongs = await loadSongs();
+    console.log(arrSongs[0]);
+    centerCamera(arrSongs);
+    renderSongs(); 
+    renderer.setAnimationLoop(animate);
+
+  }catch (error) {
+    console.error("Fehler in init:", error);
+    renderer.setAnimationLoop(animate);
+  }
+  
+}
+
+
+
+
 function animate() {
 
   controls.update();
-  const currentZoom = camera.zoom;
- 
-  
-  for (let i=0; i < count; i++){
-    instancedMesh.getMatrixAt(i, dummy2.matrix);
-    dummy2.matrix.decompose(dummy2.position, dummy2.quaternion, dummy2.scale);
-
-    const requiredPopularity = 120 / currentZoom;  // treshold
-
-    if (dummy2.position.z < requiredPopularity){
-      dummy2.scale.set(0,0,0);  // ausblenden bei geringer Popularität für den jeweiligen Zoom
-    } else {
-      let baseSize = 3 / currentZoom; 
-      
-      // macht populaere Songs (hoher Z-Wert) etwas groesser
-      const popularityBonus = 1 + (dummy2.position.z / 90); 
-      const finalSize = baseSize * popularityBonus;
-
-      dummy2.scale.set(finalSize, finalSize, 1);
-    }
-
-    dummy2.updateMatrix();
-    instancedMesh.setMatrixAt(i, dummy2.matrix);
-
+  if (camera.zoom !== lastZoom){
+    renderSongs();
+    lastZoom = camera.zoom;
   }
-  instancedMesh.instanceMatrix.needsUpdate = true;
+  
   renderer.render( scene, camera );
 
 }
 
 
-renderer.setAnimationLoop( animate );
+init();
 
