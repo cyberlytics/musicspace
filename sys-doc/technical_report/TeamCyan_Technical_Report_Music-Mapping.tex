@@ -46,54 +46,6 @@
     }
 \end{filecontents*}
 
-% ======================================================================
-% EDIT THIS:
-
-\begin{filecontents}[overwrite]{embedded.bib}
-@online{ieee2015howto,
-    author = {Michael Shell},
-    title = {How to Use the {IEEEtran} \LaTeX\ Class},
-    url = {http://mirrors.ctan.org/macros/latex/contrib/IEEEtran/IEEEtran_HOWTO.pdf},
-    year = {2015}
-}
-@online{ieee2018formattingrules,
-    author = {{IEEE}},
-    title = {Conference Template and Formatting Specifications},
-    url = {https://www.ieee.org/content/dam/ieee-org/ieee/web/org/conferences/Conference-template-A4.doc},
-    year = {2018}
-}
-@online{iaria2014formattingrules,
-    author = {{IARIA}},
-    title = {Formatting Rules},
-    url = {http://www.iaria.org/formatting.doc},
-    year = {2014}
-}
-@online{iaria2009editorialrules,
-    _author = {Cosmin Dini},
-    author = {{IARIA}},
-    title = {Editorial Rules},
-    url = {https://www.iaria.org/editorialrules.html},
-    year = {2009}
-}
-@online{languagetool,
-    author = {{LanguageTooler GmbH}},
-    title  = {{LanguageTool: AI-based grammar checker}},
-    url    = {https://languagetool.org/overleaf}
-}
-@online{overleaf,
-    author = {{Digital Science UK Limited}},
-    title  = {{Overleaf}},
-    url    = {https://www.overleaf.com}
-}
-@inproceedings{anderson2020algorithmic,
-    author    = {Anderson, Ashton and Maystre, Lucas and Anderson, Ian and Mehrotra, Rishabh and Lalmas, Mounia},
-    title     = {Algorithmic Effects on the Diversity of Consumption on {Spotify}},
-    booktitle = {Proceedings of The Web Conference 2020},
-    year      = {2020},
-    doi       = {10.1145/3366423.3380281}
-}
-\end{filecontents}
-
 \usepackage{fontawesome} % i.a., \faWarning{}
 \usepackage{relsize}     % i.a., \textsmaller{...}
 \usepackage{lipsum}      % for blindtext
@@ -178,18 +130,32 @@ Research on algorithmic recommendation systems has demonstrated their significan
 Anderson et al.\ \cite{anderson2020algorithmic} analyzed how Spotify's recommendation algorithms affect listening diversity, revealing that algorithmic curation can both expand and constrain musical exposure.
 However, their analysis focused on aggregate platform-level effects rather than providing individual users with tools to understand these mechanisms---a gap our visualization approach aims to address.
 
+\newpage
+
 \section{Architectural Goals}
 
 \section{Architecture}
 
-    \subsection{Overall}
+\subsection{Overall}
 
-    \subsection{Presentation Tier}
+\subsection{Presentation Tier}
 
-    \subsection{Application Tier}
-    
+\subsection{Application Tier}
 
-    \subsection{Infrastructure and Deployment}
+\subsubsection{REST API}
+
+
+\subsubsection{Data Ingestion Pipeline}
+
+\subsubsection{Database Schema}
+
+
+\subsection{Infrastructure and Deployment}
+
+\section{Discussion}
+
+\section{Conclusion}
+
 
 % ======== References =========
 \sloppy
