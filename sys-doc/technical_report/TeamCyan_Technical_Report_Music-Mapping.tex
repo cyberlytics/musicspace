@@ -1,0 +1,198 @@
+\PassOptionsToPackage{type=CC,modifier=by,version=4.0}{doclicense}
+\documentclass[conference,a4paper,flushend]{cs-techrep}
+\pdfoutput=1 % pdflatex hint for arxiv.org (within first 5 lines)
+
+% Class cs-techrep.cls loads biblatex / biber with predefined options
+\addbibresource{embedded.bib}       % its content is declared below, embedded within this tex-file
+\addbibresource{webdev_commons.bib} % includes REST, React, Angular, Vue, Svelte, Docker, AWS-*, Socket.IO, and many more!
+\addbibresource{cpn_all_all.bib}    % includes all previous CyberLytics@OTH-AW technical reports
+
+% ======================================================================
+% EDIT THESE:
+
+\cstechrepAuthorListTex{Shober Akbari, Sebastian Kleber, Jonas Konzack, Mattis Schulte, Christoph P.\ Neumann\,\orcidlink{0000-0002-5936-631X}}
+\cstechrepAuthorListBib{Shober Akbari and Sebastian Kleber and Jonas Konzack and Mattis Schulte and Christoph P. Neumann}
+
+% Capitalization: https://capitalizemytitle.com/style/Chicago/
+\cstechrepTitleTex{Mapping Music Recommendations: A Web-Based Visualization Approach}
+ % IF you need manual linebreaks in the titel, then clone the title without linebreaks for BibTeX:
+\cstechrepTitleBib{{\cstechrepTitleTex}}
+
+\cstechrepDepartment{CyberLytics\-/Lab at the Department of Electrical Engineering, Media, and Computer Science}
+%\cstechrepDepartment{CyberLytics\-/Lab an der Fakultät Elektrotechnik, Medien und Informatik} % DE
+\cstechrepInstitution{Ostbayerische Technische Hochschule Amberg\-/Weiden}
+\cstechrepAddress{Amberg, Germany}
+%\cstechrepAddress{Amberg, Deutschland} % DE
+\cstechrepType{Concept Paper}
+%\cstechrepType{Konzeptpapier} % DE
+\cstechrepYear{2026}
+\cstechrepMonth{05}
+\cstechrepNumber{CL-CP-\cstechrepYear{}-42}
+\cstechrepLang{english}  % en-US
+
+
+% DO NOT DELETE THIS:
+\filecontentsForceExpansion|[] % force command expansion inside a filecontents* environment
+\begin{filecontents*}[overwrite]{selfref.bib}
+    @TECHREPORT{selfref,
+        author = {|cstechrepAuthorListBib},
+        title  = {\cstechrepTitleBib},
+        institution = {\cstechrepInstitution, \cstechrepDepartment},
+        type   = {\cstechrepType},
+        number = {\cstechrepNumber},
+        year   = {|cstechrepYear},
+        month  = {|cstechrepMonth},
+        langid  = {|cstechrepLang},
+    }
+\end{filecontents*}
+
+% ======================================================================
+% EDIT THIS:
+
+\begin{filecontents}[overwrite]{embedded.bib}
+@online{ieee2015howto,
+    author = {Michael Shell},
+    title = {How to Use the {IEEEtran} \LaTeX\ Class},
+    url = {http://mirrors.ctan.org/macros/latex/contrib/IEEEtran/IEEEtran_HOWTO.pdf},
+    year = {2015}
+}
+@online{ieee2018formattingrules,
+    author = {{IEEE}},
+    title = {Conference Template and Formatting Specifications},
+    url = {https://www.ieee.org/content/dam/ieee-org/ieee/web/org/conferences/Conference-template-A4.doc},
+    year = {2018}
+}
+@online{iaria2014formattingrules,
+    author = {{IARIA}},
+    title = {Formatting Rules},
+    url = {http://www.iaria.org/formatting.doc},
+    year = {2014}
+}
+@online{iaria2009editorialrules,
+    _author = {Cosmin Dini},
+    author = {{IARIA}},
+    title = {Editorial Rules},
+    url = {https://www.iaria.org/editorialrules.html},
+    year = {2009}
+}
+@online{languagetool,
+    author = {{LanguageTooler GmbH}},
+    title  = {{LanguageTool: AI-based grammar checker}},
+    url    = {https://languagetool.org/overleaf}
+}
+@online{overleaf,
+    author = {{Digital Science UK Limited}},
+    title  = {{Overleaf}},
+    url    = {https://www.overleaf.com}
+}
+@inproceedings{anderson2020algorithmic,
+    author    = {Anderson, Ashton and Maystre, Lucas and Anderson, Ian and Mehrotra, Rishabh and Lalmas, Mounia},
+    title     = {Algorithmic Effects on the Diversity of Consumption on {Spotify}},
+    booktitle = {Proceedings of The Web Conference 2020},
+    year      = {2020},
+    doi       = {10.1145/3366423.3380281}
+}
+\end{filecontents}
+
+\usepackage{fontawesome} % i.a., \faWarning{}
+\usepackage{relsize}     % i.a., \textsmaller{...}
+\usepackage{lipsum}      % for blindtext
+
+% For the types of users diagram (like an organigram / org chart)
+\usepackage[edges]{forest} % = pgf/TikZ-based package for drawing trees
+\usetikzlibrary{fit}
+
+% ======================================================================
+
+% Prevent a page break before an itemize list, because we will use them
+% for user stories / acceptance criteria:
+\makeatletter
+\@beginparpenalty=10000
+\makeatother
+
+% cf. https://ctan.org/pkg/acronym
+\begin{acronym}
+    \acro{gui}[GUI]{Graphical User Interface}
+    \acro{ide}[IDE]{Integrated Development Environment}
+    \acro{spa}[SPA]{Single-Page Application}
+\end{acronym}
+
+% https://www.silbentrennung24.de/
+% https://www.hyphenation24.com/
+\hyphenation{block-chain block-chains Ethe-re-um}
+
+\begin{document}
+\selectlanguage{\cstechrepLang}
+
+\maketitle
+
+\begin{abstract}
+Music streaming platforms like Spotify rely on complex recommendation algorithms that operate in high-dimensional embedding spaces, often creating a ``black box'' effect where users cannot understand how and why certain songs are suggested.
+This paper presents a web-based cloud application designed to visualize these abstract music embedding spaces, making recommendation mechanisms more transparent and interpretable.
+Songs are mapped as points in a two-dimensional visual space derived from publicly available playlists, where spatial proximity reflects musical similarity and visual depth reflects popularity.
+Region labels are derived from playlist names, surfacing the vocabulary listeners themselves use to describe music, and a unified search interface accepts artist names, song titles, and descriptive phrases alike.
+The platform transforms algorithmic recommendation into an interactive, exploratory experience, allowing users to understand and navigate their musical landscape from a different point of view.
+\end{abstract}
+
+\begin{IEEEkeywords}
+music recommendation systems, embedding visualization, algorithmic transparency, interactive data exploration, cloud-based application
+\end{IEEEkeywords}
+
+
+\section{Introduction}
+
+Modern music streaming services have changed how people discover new music.
+Instead of manual discovery, recommendation algorithms serve millions of song suggestions daily.
+These systems typically represent songs as vectors in high-dimensional embedding spaces where similar songs cluster together primarily based on user-created playlists.
+However, this sophisticated machinery remains invisible to end users, who experience only the final outputs: personalized playlists or algorithmic suggestions.
+When a platform recommends a song, the underlying reasoning---the mathematical relationships that deemed it ``similar'' to one's preferences---remains hidden.
+Users are left to trust the algorithm without understanding its logic, limiting their ability to engage critically with the recommendations they receive.
+
+
+\subsection{Motivation}
+
+The primary motivation for this work stems from the ``black box'' problem described above and its consequences for music discovery and diversity.
+
+\subsubsection{Consequences of Opacity}
+The lack of transparency in recommendation systems creates harm beyond user confusion.
+When users cannot see why certain songs are suggested, they are left to rely on opaque systems whose decisions may appear arbitrary or manipulative.
+This lack of explainability can reduce trust, especially in a world where AI fatigue is increasing and users are becoming more skeptical of algorithmic decisions in everyday digital services.
+Recommendation systems may also reinforce mainstream listening patterns, marginalize niche genres, and limit exposure to underrepresented artists.
+Without insight into the logic behind recommendations, users have no practical way to identify these effects, question them, or decide whether the algorithmic view of their taste aligns with their own understanding.
+
+\subsubsection{Why Visualization?}
+While textual explanations provide surface-level justification, spatial visualization offers qualitatively different insight.
+Embedding spaces encode the complete relational structure underlying recommendations---not just individual song-to-song connections, but the entire topology of musical similarity as perceived by the algorithm.
+By making this structure visually explorable, users can identify clusters, detect outliers, recognize patterns in their own listening habits, and critically assess whether the algorithmic ``map'' aligns with their understanding of musical relationships.
+A spatial interface also exposes the parts of the catalog that ranked feeds tend to suppress: regions of low popularity, stylistic adjacencies that lie outside a user's established profile, and the boundaries between clusters where genres meet.
+
+\subsubsection{Democratic Access and Broader Impact}
+Existing visualization research often remains confined to academic papers or specialized prototypes, making it inaccessible to general users.
+By building a public, web-based platform based on a corpus of publicly available playlist data, we aim to make the structure behind recommendation systems easier to inspect, explore, and discuss.
+This work serves multiple constituencies: casual listeners gain exploratory tools for music discovery, educators can use the platform to teach algorithmic concepts, and researchers can study user interaction with embedding spaces.
+We aim to contribute to the broader movement for algorithmic transparency and user empowerment in an increasingly algorithm-mediated world.
+
+\section{Related Work}
+
+Research on algorithmic recommendation systems has demonstrated their significant influence on consumption patterns.
+Anderson et al.\ \cite{anderson2020algorithmic} analyzed how Spotify's recommendation algorithms affect listening diversity, revealing that algorithmic curation can both expand and constrain musical exposure.
+However, their analysis focused on aggregate platform-level effects rather than providing individual users with tools to understand these mechanisms---a gap our visualization approach aims to address.
+
+\section{Architectural Goals}
+
+\section{Architecture}
+
+    \subsection{Overall}
+
+    \subsection{Presentation Tier}
+
+    \subsection{Application Tier}
+    
+
+    \subsection{Infrastructure and Deployment}
+
+% ======== References =========
+\sloppy
+\printbibliography[notcategory=selfref]
+
+\end{document}
