@@ -50,7 +50,11 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "80:80"
+      - "80:80" 
+      - "443:443"
+    volumes:
+      - ./cf_cert.pem:/etc/nginx/ssl/cf_cert.pem:ro
+      - ./cf_key.pem:/etc/nginx/ssl/cf_key.pem:ro
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- --header='Host: deploy.konzack.cc' http://127.0.0.1/ >/dev/null || exit 1" ]
       interval: 15s
