@@ -3,7 +3,7 @@ name: Deploy production
 on:
   workflow_dispatch:
   release:
-    types: [ published ]
+    types: [published]
 
 jobs:
   deploy-production:
@@ -33,6 +33,10 @@ jobs:
           EOF
 
           chmod 600 ~/.ssh/config
+
+      - name: Test SSH connection
+        run: |
+          ssh hetzner-deploy "whoami && hostname"
 
       - name: Upload compose files
         run: |
