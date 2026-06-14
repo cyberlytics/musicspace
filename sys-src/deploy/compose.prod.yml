@@ -16,7 +16,7 @@ services:
       start_period: 30s
   
   backend:
-    image: ${DOCKER_IMAGE_BACKEND}:${IMAGE_TAG-latest}
+    image: ${DOCKER_IMAGE_BACKEND}:${IMAGE_TAG:-latest}
     restart: unless-stopped
     env_file:
       - .env
