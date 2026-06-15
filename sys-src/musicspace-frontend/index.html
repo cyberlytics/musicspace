@@ -1,25 +1,100 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8">
-    <title>My first three.js app</title>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"
+    />
+    <title>music.space</title>
     <style>
-      body { margin: 0; }
+      @font-face {
+        font-family: "JetBrains Mono";
+        src: url("/src/fonts/JetBrainsMono-VariableFont_wght.ttf")
+          format("truetype");
+        font-weight: 1 999;
+        font-style: normal;
+        font-display: swap;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #0e0e10;
+        color: #f2f2f2;
+        font-family: "JetBrains Mono";
+      }
+      #map {
+        position: fixed;
+        inset: 0;
+        cursor: grab;
+        touch-action: none;
+      }
+      #loading {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        color: #999;
+        font-size: 14px;
+      }
+      #label {
+        position: fixed;
+        z-index: 5;
+        display: none;
+        pointer-events: none;
+        transform: translateX(-50%);
+        max-width: 240px;
+        padding: 6px 10px;
+        text-align: center;
+        background: rgba(14, 14, 16, 0.86);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 8px;
+        backdrop-filter: blur(6px);
+      }
+      #label .t,
+      #label .a {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      #label .t {
+        font-size: 13px;
+        font-weight: 600;
+      }
+      #label .a {
+        font-size: 12px;
+        color: #999;
+      }
+      #hint {
+        position: fixed;
+        left: 14px;
+        bottom: 12px;
+        pointer-events: none;
+        user-select: none;
+        color: #999;
+        font-size: 12px;
+        max-width: 80vw;
+      }
     </style>
-    <link rel="stylesheet" href="./style.css"> 
+  </head>
+  <body>
+    <div id="map"></div>
+    <div id="loading">Loading map…</div>
+    <div id="label">
+      <div class="t"></div>
+      <div class="a"></div>
+    </div>
+    <div id="hint">Scroll to zoom / drag to pan / click to open in Spotify</div>
     <script type="importmap">
       {
         "imports": {
-          "three": "https://cdn.jsdelivr.net/npm/three@0.184.0/build/three.module.js",
-          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.184.0/examples/jsm/"
+          "three": "https://cdn.jsdelivr.net/npm/three@0.184.0/build/three.module.min.js",
+          "@use-gesture/vanilla": "https://esm.sh/@use-gesture/vanilla@10.3.1"
         }
       }
     </script>
-  </head>
-  <body>
-    
-    <input type="search" id="s">
-    <script type="module" src="/main.js"></script>
-
+    <script type="module" src="/src/js/app.js"></script>
   </body>
 </html>
