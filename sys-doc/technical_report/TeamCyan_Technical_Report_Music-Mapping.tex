@@ -26,7 +26,7 @@
 \cstechrepType{Concept Paper}
 %\cstechrepType{Konzeptpapier} % DE
 \cstechrepYear{2026}
-\cstechrepMonth{05}
+\cstechrepMonth{06}
 \cstechrepNumber{CL-CP-\cstechrepYear{}-42}
 \cstechrepLang{english}  % en-US
 
@@ -171,7 +171,23 @@ However, their analysis focused on aggregate platform-level effects rather than 
         endpoints that interact with the database through SQLAlchemy, which manages 
         database sessions and transactions. Additionally, Pydantic is used for data 
         validation and serialization, ensuring type safety and preventing malformed 
-        data from being inserted into or read from the database.
+        data from being inserted into or read from the database. The whole REST API 
+        implementation runs in a dedicated docker container using the python:3.12-slim-trixie 
+        image for a slim and lightweight setup.
+        \begin{table}[!ht]
+        \centering
+            \begin{tabular}{|l|l|l|}
+            \hline
+                \textbf{Method} & \textbf{Path} & \textbf{Description} \\ \hline
+                POST & /insert\_song/ & Insert a new song into the database \\ \hline
+                GET & /api/search & Search for songs by query \\ \hline
+                GET & /api/titles/\{x\}/\{y\} & Retrieve 2D track coordinates \\ \hline
+                GET & /api/neighbors/\{id\} & Get similar tracks for a given song \\ \hline
+                GET & /health & Health check for the container \\ \hline
+            \end{tabular}
+        \end{table}
+
+
         \begin{figure}[h]
         \centering
         \scalebox{0.7}{%
@@ -197,9 +213,54 @@ However, their analysis focused on aggregate platform-level effects rather than 
         \label{fig:sequence}
         \end{figure}
     
-    \subsubsection{Data Ingestion Pipeline}
+        \newpage
+
+    \subsubsection{Data Processing Pipeline}
+
+        The Data Processing Pipeline is written entirely in Python, using libraries such as pandas, Gensim and UMAP. It is designed to run once during 
+        initial deployment to download the dataset, generate embeddings, and identify regions.
+
+        Kaggle is used to conveniently manage dataset uploads and downloads. We initially used the publicly available Million Playlist Dataset 
+        \cite{spotify_million} and later switched to a privately uploaded version. The dataset is pulled automatically on first deployment.
+
+        After downloading, the dataset is read with pandas, preprocessed, and used to train Gensim's Word2Vec embedding model sequentially 
+        over the playlist data.
+
+        A subset of these embeddings is then used to train the UMAP dimensionality reducer. The trained model is applied to all embedded vectors to obtain
+        2D coordinates for each track, which are subsequently stored and served as the basis for the music map.
+        
+     
+        \begin{figure}[h]
+        \centering
+        \scalebox{0.8}{%
+        \usetikzlibrary{arrows.meta, positioning}
+        \begin{tikzpicture}[
+            node distance=0.2cm and 0.1cm,
+            box/.style={rectangle, draw, rounded corners=3pt, minimum width=2.2cm, minimum height=0.9cm, align=center, font=\small},
+            arr/.style={-{Stealth}, thick}]
+            \node[box, fill=white]  (dl)     {Kaggle\\Download};
+            \node[box, fill=white, right=of dl]  (pre)    {pandas\\Preprocessing};
+            \node[box, fill=white,  right=of pre] (w2v)    {Word2Vec\\Training};
+            \node[box, fill=white,   right=of w2v] (umap)   {UMAP\\Reduction};
+            \node[box, fill=white,   right=of umap](store)  {Store\\2D Coords};
+
+            \draw[arr] (dl)    -- (pre);
+            \draw[arr] (pre)   -- (w2v);
+            \draw[arr] (w2v)   -- (umap);
+            \draw[arr] (umap)  -- (store);
+
+        \end{tikzpicture}
+        }%
+        \caption{Data Processing Pipeline}
+        \label{fig:pipeline}
+        \end{figure}
+
+       % TODO: Add region generation step once implemented
+
 
     \subsubsection{Database Schema}
+
+        
 
 
     \subsection{Infrastructure and Deployment}
