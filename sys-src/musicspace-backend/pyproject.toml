@@ -1,5 +1,5 @@
 [project]
-name = "catchyname-backend"
+name = "musicspace-backend"
 version = "0.0.1"
 dependencies = [
     "fastapi[standard]==0.136.3",

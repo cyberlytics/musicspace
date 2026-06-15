@@ -59,7 +59,7 @@ Postgres Setup File: [Postgres/schema.sql](Postgres/schema.sql)
 ## Filestructure
 
 ```
-catchyname-backend/
+musicspace-backend/
 ├── main.py        # FastAPI App
 ├── services.py    # Business Logic
 ├── schemas.py     # Pydantic-Models
