@@ -29,8 +29,8 @@ jobs:
       - name: Build and push backend
         uses: docker/build-push-action@v7
         with:
-          context: ./sys-src/catchyname-backend
-          file: ./sys-src/catchyname-backend/Dockerfile
+          context: ./sys-src/musicspace-backend
+          file: ./sys-src/musicspace-backend/Dockerfile
           push: true
           tags: |
             ghcr.io/${{ env.IMAGE_OWNER }}/music-map-backend:latest
@@ -39,8 +39,8 @@ jobs:
       - name: Build and push pipeline
         uses: docker/build-push-action@v7
         with:
-          context: ./sys-src/catchyname-backend
-          file: ./sys-src/catchyname-backend/pipeline/Dockerfile
+          context: ./sys-src/musicspace-backend
+          file: ./sys-src/musicspace-backend/pipeline/Dockerfile
           push: true
           tags: |
             ghcr.io/${{ env.IMAGE_OWNER }}/music-map-pipeline:latest
@@ -49,8 +49,8 @@ jobs:
       - name: Build and push frontend
         uses: docker/build-push-action@v7
         with:
-          context: ./sys-src/catchyname-frontend
-          file: ./sys-src/catchyname-frontend/Dockerfile
+          context: ./sys-src/musicspace-frontend
+          file: ./sys-src/musicspace-frontend/Dockerfile
           push: true
           tags: |
             ghcr.io/${{ env.IMAGE_OWNER }}/music-map-frontend:latest
