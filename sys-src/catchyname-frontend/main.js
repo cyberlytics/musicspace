@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+//import { texture } from 'three/src/nodes/accessors/TextureNode.js';
 
 
 const scene = new THREE.Scene();
@@ -7,27 +8,28 @@ const renderer = new THREE.WebGLRenderer();
 renderer.setSize( window.innerWidth, window.innerHeight );
 document.body.appendChild( renderer.domElement );
 
-const camera = new THREE.OrthographicCamera(  window.innerWidth/ - 2,  window.innerWidth / 2, window.innerHeight / 2, window.innerHeight / - 2, 1, 1000 );
+const camera = new THREE.OrthographicCamera(  window.innerWidth/ - 2,  window.innerWidth / 2, window.innerHeight / 2, window.innerHeight / - 2, 0.1, 100 );
 
 //camera.position.set( 0, 0, 100 );
-camera.zoom = 70; 
+camera.zoom = 300; 
 camera.updateProjectionMatrix();
 scene.add( camera );
 
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
 
 
-const MAX_SONGS = 40000;
+
+const MAX_SONGS = 40000; 
 const geometry = new THREE.PlaneGeometry(2,2 );
 
-const outlineMaterial = new THREE.MeshBasicMaterial({color: 0x633333, side: THREE.DoubleSide, polygonOffset: true,
-  polygonOffsetFactor: 2,
-  polygonOffsetUnits: 2});
+const outlineMaterial = new THREE.MeshBasicMaterial({color: 0x633333, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1});
 const outlineMesh = new THREE.InstancedMesh(geometry, outlineMaterial, MAX_SONGS);
 outlineMesh.count = 0;
 outlineMesh.frustumCulled = false;
 scene.add(outlineMesh);
 
-const material = new THREE.MeshBasicMaterial({ color: 0x00ffcc, side: THREE.DoubleSide });
+const material = new THREE.MeshBasicMaterial({ color:  0x00ffcc, side: THREE.DoubleSide});
 const instancedMesh = new THREE.InstancedMesh(geometry, material, MAX_SONGS);
 instancedMesh.count = 0;
 instancedMesh.frustumCulled = false;
@@ -35,7 +37,7 @@ scene.add( instancedMesh );
 
 
 const temp = new THREE.Object3D();
-const temp1 = new THREE.Object3D();
+//const temp1 = new THREE.Object3D();
 
 let visible = 0;
 let reload = null;
@@ -54,6 +56,12 @@ controls.mouseButtons = {
   RIGHT: THREE.MOUSE.PAN     // verschiebt Karte
 };
 controls.update();
+
+const tooltip = document.getElementById('song-tooltip');
+const tooltipTitle = document.getElementById('tooltip-title');
+const tooltipArtist = document.getElementById('tooltip-artist');
+
+
 
 async function updateSongsIfNeeded(){
 
@@ -116,7 +124,7 @@ function centerCamera(songs){
   const centerX = (minX+maxX) / 2;
   const centerY = (minY+maxY) / 2;
 
-  camera.position.set(centerX,centerY,100);
+  camera.position.set(centerX,centerY,10);
   camera.updateProjectionMatrix();
   controls.target.set(centerX,centerY,0);
   controls.update();
@@ -155,12 +163,11 @@ function boundsToSquare(bounds){
   return{x: bounds.minX,y: bounds.minY, size};
 }
 
-function adaptSizeSong(song){
-  const min = 0.01;
-  const popFactor = song.popularity / 100;
+function adaptSizeSong(song, zoom){
   
-
-  return min + popFactor * 0.2;
+  const final = (song.popularity/100) * 15 + 7;
+  const size = final / (2*zoom);
+  return size;
 }
 
 function renderSongs(){
@@ -168,7 +175,13 @@ function renderSongs(){
   const maxCount = Math.min(songs.length, MAX_SONGS);
   instancedMesh.count = maxCount;
   outlineMesh.count = maxCount;
-  const requPop = 1000 / camera.zoom;
+  const requPop = 500 / camera.zoom;
+
+  //song title and artist popup
+  //const song1 = songs[0];
+  //tooltipTitle.textContent = song1.track_name;
+  //tooltipArtist.textContent = song1.artist_name;
+  //tooltip.setAttribute('aria-hidden','false');
 
   for (let i = 0; i < maxCount; i++) {
     const song = songs[i];
@@ -181,18 +194,22 @@ function renderSongs(){
       outlineMesh.setMatrixAt(i, temp.matrix);
     }
     else if (song.popularity >= requPop){
-      const size = adaptSizeSong(song);
-      const z = (song.popularity / 100) * 5 + 0.5;
+      const size = adaptSizeSong(song, camera.zoom);
+      const z = (song.popularity / 100)  + 0.5;
 
-      temp.position.set(song.x_coord, song.y_coord, z);
-      temp.scale.set(size * 1.05, size * 1.05, 1);
+      //outline mesh dahinter
+      temp.position.set(song.x_coord, song.y_coord, z -0.01);
+      temp.scale.set(size * 1.15, size * 1.15, 1);
       temp.updateMatrix(); 
       outlineMesh.setMatrixAt(i, temp.matrix);
 
-      temp.position.set(song.x_coord, song.y_coord, z + 0.00000001);
+      //instanceMesh leicht davor
+      temp.position.set(song.x_coord, song.y_coord, z);
       temp.scale.set(size, size, 1);
       temp.updateMatrix();
       instancedMesh.setMatrixAt(i, temp.matrix);
+
+      
     }
   }
   outlineMesh.instanceMatrix.needsUpdate = true;
@@ -203,7 +220,7 @@ function renderSongs(){
 async function init() {
   try{
     arrSongs = await loadSongs();
-    console.log(arrSongs[0]);
+    console.log(arrSongs.length);
     centerCamera(arrSongs);
     renderSongs(); 
     renderer.setAnimationLoop(animate);
@@ -215,6 +232,14 @@ async function init() {
   
 }
 
+window.addEventListener('pointermove', mouseMove);
+
+// mausposition
+function mouseMove(){
+  mouse.x = (event.clientX / window.innerWidth) *2 -1;
+  mouse.y = -(event.clientY / window.innerHeight) *2 +1;
+}
+
 
 
 
@@ -224,6 +249,20 @@ function animate() {
   if (camera.zoom !== lastZoom){
     renderSongs();
     lastZoom = camera.zoom;
+  }
+
+  //Raycaster, um Songtitel und Artist zu identifzieren
+  raycaster.setFromCamera(mouse, camera);
+  const pointed = raycaster.intersectObject(instancedMesh);  // trifft der Strahl ein Objekt
+  if (pointed.length != 0){
+    const instanceId = pointed[0].instanceId;
+    const pointedSong = arrSongs[instanceId];  // das getroffene Songobjekt
+    
+    tooltipTitle.textContent = pointedSong.track_name;
+    tooltipArtist.textContent = pointedSong.artist_name;
+    tooltip.setAttribute('aria-hidden','false');
+
+
   }
   
   renderer.render( scene, camera );
