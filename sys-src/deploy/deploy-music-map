@@ -4,6 +4,8 @@ set -euo pipefail
 APP_DIR="/opt/music-map"
 UPLOAD_DIR="/home/deploy/music-map-upload"
 
+COMPOSE=(docker compose --env-file .env -f compose.prod.yml)
+
 if [ ! -f "$UPLOAD_DIR/compose.prod.yml" ]; then
   echo "Missing $UPLOAD_DIR/compose.prod.yml"
   exit 1
@@ -19,16 +21,27 @@ if [ ! -f "$APP_DIR/.env" ]; then
   exit 1
 fi
 
+if [ ! -f "$APP_DIR/cf_cert.pem" ]; then
+  echo "Missing $APP_DIR/cf_cert.pem"
+  exit 1
+fi
+
+if [ ! -f "$APP_DIR/cf_key.pem" ]; then
+  echo "Missing $APP_DIR/cf_key.pem"
+  exit 1
+fi
+
 install -d -m 755 "$APP_DIR"
 install -d -m 755 "$APP_DIR/init"
+install -d -m 755 "$APP_DIR/data"
 
 install -m 644 "$UPLOAD_DIR/compose.prod.yml" "$APP_DIR/compose.prod.yml"
 rsync -a --delete "$UPLOAD_DIR/init/" "$APP_DIR/init/"
 
 cd "$APP_DIR"
 
-docker compose --env-file .env -f compose.prod.yml config --quite
-docker compose --env-file .env -f compose.prod.yml pull
-docker compose --env-file .env -f compose.prod.yml up -d --remove-orphans
+"${COMPOSE[@]}" config --quiet
+"${COMPOSE[@]}" pull
+"${COMPOSE[@]}" up -d --remove-orphans
 docker image prune -f
-docker compose --env-file .env -f compose.prod.yml ps
+"${COMPOSE[@]}" ps

@@ -15,6 +15,7 @@ def insert_track(db: Session, data: TrackInsert):
         text("""
             INSERT INTO tracks (track_uri, track_name, artist_name, artist_uri, album_uri, popularity, x_coord, y_coord, embedding)
             VALUES (:track_uri, :track_name, :artist_name, :artist_uri, :album_uri, :popularity, :x_coord, :y_coord, CAST(:embedding AS vector))
+            ON CONFLICT (track_uri) DO NOTHING
         """),
         params
     )

@@ -1,3 +1,5 @@
+name: music-map
+
 services:
 
   db:
@@ -16,7 +18,7 @@ services:
       start_period: 30s
   
   backend:
-    image: ${DOCKER_IMAGE_BACKEND}:${IMAGE_TAG-latest}
+    image: ${DOCKER_IMAGE_BACKEND}:${IMAGE_TAG:-latest}
     restart: unless-stopped
     env_file:
       - .env
@@ -50,9 +52,13 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "80:80"
+      - "80:80" 
+      - "443:443"
+    volumes:
+      - ./cf_cert.pem:/etc/nginx/ssl/cf_cert.pem:ro
+      - ./cf_key.pem:/etc/nginx/ssl/cf_key.pem:ro
     healthcheck:
-      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null || exit 1" ]
+      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1/health >/dev/null || exit 1" ]
       interval: 15s
       timeout: 5s
       retries: 5
