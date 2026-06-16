@@ -42,6 +42,8 @@ jobs:
         run: |
           cat > sys-src/deploy/r2.env <<EOF
           R2_BUCKET=${{ secrets.R2_BUCKET }}
+          RCLONE_CONFIG_R2_TYPE=s3
+          RCLONE_CONFIG_R2_PROVIDER=Cloudflare
           RCLONE_CONFIG_R2_ACCESS_KEY_ID=${{ secrets.R2_ACCESS_KEY_ID }}
           RCLONE_CONFIG_R2_SECRET_ACCESS_KEY=${{ secrets.R2_SECRET_ACCESS_KEY }}
           RCLONE_CONFIG_R2_ENDPOINT=https://${{ secrets.R2_ACCOUNT_ID }}.eu.r2.cloudflarestorage.com

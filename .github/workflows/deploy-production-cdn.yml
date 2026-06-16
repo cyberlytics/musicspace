@@ -1,4 +1,4 @@
-name: Sync static assets
+name: Deploy production CDN
 
 on:
   push:
