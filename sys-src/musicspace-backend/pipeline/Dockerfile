@@ -10,4 +10,6 @@ ADD . /app
 
 RUN uv sync --package pipeline
 
-CMD ["uv", "run", "python", "pipeline/main.py"]
+RUN chmod +x /app/pipeline/entrypoint.sh
+
+CMD ["/app/pipeline/entrypoint.sh"]

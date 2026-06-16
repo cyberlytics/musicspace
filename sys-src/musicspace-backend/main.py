@@ -6,26 +6,6 @@ from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI ()
 
-# frontend laeuft bspw. auf localhost:3000
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    ],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-@app.post("/insert_song/")
-def insert_song(track: schemas.TrackInsert, db: Session = Depends(get_db)):
-    """
-    RestAPI for Inserting Tracks
-    """
-    services.insert_track(db, track)
-    return {"status": "ok"}
-
 @app.get("/api/search")
 def search_song(query: str, db: Session = Depends(get_db)):
     """
@@ -44,6 +24,14 @@ def get_similar(id: str, limit: int, db: Session = Depends(get_db)):
     """
     return services.find_similar_tracks(db, id, limit)
 
+
+
+@app.get("/api/artists/{track_uri}", response_model=list[schemas.ArtistBase])
+def get_artists(track_uri: str, db: Session = Depends(get_db)):
+    """
+    Returns all artists for a given track
+    """
+    return services.get_artists_by_track(db, track_uri)
 
 
 @app.get("/health")
