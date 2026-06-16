@@ -87,7 +87,7 @@ async function loadSongs(){
   const square = boundsToSquare(padded);
   
 
-  const response = await fetch(`http://localhost:8000/api/titles/${square.x}/${square.y}?size=${square.size}`);
+  const response = await fetch(`/api/titles/${square.x}/${square.y}?size=${square.size}`);
   
 
   if (!response.ok) {
