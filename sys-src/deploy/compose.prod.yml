@@ -51,18 +51,30 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-    ports:
-      - "80:80" 
+    ports:    
       - "443:443"
     volumes:
       - ./cf_cert.pem:/etc/nginx/ssl/cf_cert.pem:ro
       - ./cf_key.pem:/etc/nginx/ssl/cf_key.pem:ro
+      - ./cloudflare_ca.pem:/etc/nginx/ssl/cloudflare_ca.pem:ro
     healthcheck:
-      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1/health >/dev/null || exit 1" ]
+      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health >/dev/null || exit 1" ]
       interval: 15s
       timeout: 5s
       retries: 5
-      start_period: 10s
+      start_period: 20s
+
+  frontend-pipeline:
+    image: ${DOCKER_IMAGE_FRONTEND_PIPELINE}:${IMAGE_TAG:-latest}
+    restart: "no"
+    env_file:
+      - .env
+      - r2.env
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./data:/app/data
 
 volumes:
   pgdata:

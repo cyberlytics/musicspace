@@ -31,11 +31,17 @@ if [ ! -f "$APP_DIR/cf_key.pem" ]; then
   exit 1
 fi
 
+if [ ! -f "$APP_DIR/cloudflare_ca.pem" ]; then
+  echo "Missing $APP_DIR/cloudflare_ca.pem"
+  exit 1
+fi
+
 install -d -m 755 "$APP_DIR"
 install -d -m 755 "$APP_DIR/init"
 install -d -m 755 "$APP_DIR/data"
 
 install -m 644 "$UPLOAD_DIR/compose.prod.yml" "$APP_DIR/compose.prod.yml"
+install -m 600 "$UPLOAD_DIR/r2.env" "$APP_DIR/r2.env"
 rsync -a --delete "$UPLOAD_DIR/init/" "$APP_DIR/init/"
 
 cd "$APP_DIR"
