@@ -3,39 +3,24 @@ from sqlalchemy import text
 from schemas import TrackInsert
 
 
-def insert_track(db: Session, data: TrackInsert):
-    """
-    Insert new track in PostgreSQL
-    db: Session
-    data: TrackInsert -> schema.py
-    """
-    params = {k: v for k, v in data.model_dump().items() if k not in ("artists", "embedding")}
-    params["embedding"] = str(data.embedding)
-    db.execute(
-        text("""
-            INSERT INTO tracks (track_uri, track_uri_apple, track_name, album_uri, album_name, artwork_hash, popularity, x_coord, y_coord, embedding)
-            VALUES (:track_uri, :track_uri_apple, :track_name, :album_uri, :album_name, :artwork_hash, :popularity, :x_coord, :y_coord, CAST(:embedding AS vector))
-            ON CONFLICT (track_uri) DO NOTHING
-        """),
-        params
-    )
-    for artist in data.artists:
-        db.execute(
-            text("""
-                INSERT INTO artists (artist_uri, artist_name)
-                VALUES (:artist_uri, :artist_name)
-                ON CONFLICT (artist_uri) DO NOTHING
-            """),
-            {"artist_uri": artist.artist_uri, "artist_name": artist.artist_name}
-        )
-        db.execute(
-            text("""
-                INSERT INTO track_artists (track_uri, artist_uri)
-                VALUES (:track_uri, :artist_uri)
-                ON CONFLICT DO NOTHING
-            """),
-            {"track_uri": data.track_uri, "artist_uri": artist.artist_uri}
-        )
+def insert_track(db: Session, track: TrackInsert):
+    db.execute(text("""
+        INSERT INTO tracks (track_uri, track_uri_apple, track_name, album_uri, album_name, artwork_hash, popularity, x_coord, y_coord, embedding)
+        VALUES (:track_uri, :track_uri_apple, :track_name, :album_uri, :album_name, :artwork_hash, :popularity, :x_coord, :y_coord, :embedding)
+        ON CONFLICT (track_uri) DO NOTHING
+    """), {**track.model_dump(exclude={"artists"}), "embedding": str(track.embedding)})
+
+    for artist in track.artists:
+        db.execute(text("""
+            INSERT INTO artists (artist_uri, artist_name)
+            VALUES (:artist_uri, :artist_name)
+            ON CONFLICT (artist_uri) DO NOTHING
+        """), artist.model_dump())
+        db.execute(text("""
+            INSERT INTO track_artists (track_uri, artist_uri)
+            VALUES (:track_uri, :artist_uri)
+            ON CONFLICT DO NOTHING
+        """), {"track_uri": track.track_uri, "artist_uri": artist.artist_uri})
 
 
 def delete_track(db: Session, track_uri: str):

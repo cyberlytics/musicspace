@@ -109,7 +109,7 @@ def compute_umap(model):
     words   = list(model.wv.index_to_key)
     vectors = np.array([model.wv[word] for word in words])
 
-    reducer = umap.UMAP(n_components=2, metric="cosine", random_state=42, low_memory=True)
+    reducer = umap.UMAP(n_components=2, metric="cosine", low_memory=True)
 
     if len(words) > UMAP_SAMPLE_SIZE:
         sample_idx = np.random.choice(len(words), UMAP_SAMPLE_SIZE, replace=False)
@@ -183,7 +183,9 @@ def parse_track_record(mm, pos: int) -> tuple[dict, int]:
 
 
 def build_track_insert(record: dict, coords_index, model) -> TrackInsert:
-    """Build TrackInsert from parsed record + UMAP coords + embedding"""
+    """
+    Build TrackInsert from parsed record + UMAP coords + embedding
+    """
     coords = coords_index.loc[record["hex_id"]]
     return TrackInsert(
         track_uri=hex_to_base62(record["hex_id"]),
