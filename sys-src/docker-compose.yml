@@ -66,3 +66,5 @@ services:
 
 volumes:
   pgdata:
+    external: true       #schon trainierte DB (in docker gespeichert) temporär fuer Testing eingefuegt
+    name: sys-src_pgdata 

@@ -2,6 +2,7 @@ from fastapi import FastAPI, Depends
 import services, schemas 
 from db import get_db 
 from sqlalchemy.orm import Session
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI ()
 

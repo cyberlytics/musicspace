@@ -11,10 +11,10 @@ body {
 
 #s {
   position: absolute;
-  left: 50%;
-  top: 15%;
+  left: 12%;
+  bottom: 5%;
   transform: translateX(-50%);
-  background: rgba(245, 188, 188, 0.375)
+  background: rgba(61, 9, 101, 0.375)
     url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABMAAAAUCAYAAABvVQZ0AAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAQBJREFUeNqslI0RgyAMhdENWIEVWMEVXIGO0BW6Ah2hHcGOoCPYEewINFzBe9IA9id37w4kfEZesHHOCSYUqSPJML+RJlELDwN1pMHxMZNMkr8RTgyz2YPH5LmtwXpIHkOFmKhIlxowDmYAycKnHAHYcTCsSpXOJCie6YWDnXKLGeHLN2stGaqDsXXrX3GFcYcLrfhjtKEhffQ792gYT2nT6pJDjCw4z7ZGdGipOIqNbXIwFUARmCbKpMfYxsWJBmCEDoW7+gYUTAU2s3HJrK3AJvMLkqGHFLgWXTckm+SfSQexs+tLRqwVfgvjgMsvMAT689S5M/sk/I14kO5PAQYAuk6L1q+EdHMAAAAASUVORK5CYII=)
     no-repeat 14px 14px;
   text-indent: 1em;
@@ -33,6 +33,7 @@ body {
   font-family: inherit;
   color: #999;
   vertical-align: baseline;
+  size: large;
 }
 input[type="search"]::-webkit-search-cancel-button {
   -webkit-appearance: none;
@@ -46,7 +47,40 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 
 #s:focus {
-  width: 30%;
+  width: 10%;
   cursor: text;
 }
 
+
+#song-tooltip {
+  position: absolute;
+  bottom: 15%;
+  left: 4%;
+  height: 120px;
+  width: 280px;
+  text-align: center;
+  padding: 10px;
+  border-radius: 15px;
+  font-family: Arial, Helvetica, sans-serif;
+  opacity: 0;
+  color: rgb(243, 243, 249);
+  font-size: 100px;
+  background-color: rgba(61, 9, 101, 0.375);
+  text-align: center;
+  font-weight: bold;
+
+}
+
+.title-tooltip{
+  font-size: 20px;
+  margin-top: 10px;
+}
+
+.artist-tooltip{
+  font-size: 20px;
+  margin-top: 25px;
+}
+
+#song-tooltip[aria-hidden="false"]{
+  opacity: 1;
+}
