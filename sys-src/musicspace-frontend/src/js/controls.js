@@ -1,5 +1,38 @@
 import { Gesture } from "@use-gesture/vanilla";
 
+import { SERVICE_KEY } from "./config.js";
+
+function getService() {
+  return localStorage.getItem(SERVICE_KEY) === "apple" ? "apple" : "spotify";
+}
+
+function openTrack(p) {
+  const service = getService();
+
+  if (service === "apple") {
+    if (p.appleId) {
+      window.open(
+        `https://music.apple.com/song/${p.appleId}`,
+        "_blank",
+        "noopener",
+      );
+    } else {
+      const term = encodeURIComponent(
+        `${p.name || ""} ${p.artist || ""}`.trim(),
+      );
+      window.open(
+        `https://music.apple.com/search?term=${term}`,
+        "_blank",
+        "noopener",
+      );
+    }
+    return;
+  }
+
+  if (!p.id) return;
+  window.open(`https://open.spotify.com/track/${p.id}`, "_blank", "noopener");
+}
+
 export function bindControls({ canvas, mapEl, labelEl, viewport, tiles }) {
   const titleEl = labelEl.querySelector(".t");
   const artistEl = labelEl.querySelector(".a");
@@ -9,6 +42,7 @@ export function bindControls({ canvas, mapEl, labelEl, viewport, tiles }) {
     dragging: false,
     pinchPrev: 1,
     pinchOrigin: [0, 0],
+    isTouch: false,
   };
 
   canvas.style.touchAction = "none";
@@ -46,20 +80,22 @@ export function bindControls({ canvas, mapEl, labelEl, viewport, tiles }) {
   };
 
   const updateHover = () => {
-    if (!cursor.inside || state.dragging) return hideHover();
+    if (state.isTouch || !cursor.inside || state.dragging) return hideHover();
 
     const hit = tiles.pick(cursor.x, cursor.y);
-    hit ? showHover(hit) : hideHover();
+    if (hit) showHover(hit);
+    else hideHover();
   };
 
   const openAt = (x, y) => {
-    const id = tiles.pick(x, y)?.p.id;
-    if (!id) return;
-
-    window.open(`https://open.spotify.com/track/${id}`, "_blank", "noopener");
+    const hit = tiles.pick(x, y);
+    if (hit) openTrack(hit.p);
   };
 
   const onPointerMove = (e) => {
+    state.isTouch = e.pointerType !== "mouse";
+    if (state.isTouch) return hideHover();
+
     Object.assign(cursor, localEvent(e), { inside: true });
     updateHover();
   };
@@ -80,8 +116,40 @@ export function bindControls({ canvas, mapEl, labelEl, viewport, tiles }) {
   const pinchMetric = ({ da, offset }) =>
     Number.isFinite(da?.[0]) && da[0] > 0 ? da[0] : offset[0];
 
+  const tap = { x: 0, y: 0, t: 0, pid: null, multi: false };
+  let activePointers = 0;
+
+  const onPointerDown = (e) => {
+    activePointers += 1;
+    if (activePointers > 1) {
+      tap.multi = true;
+      return;
+    }
+    tap.multi = false;
+    tap.pid = e.pointerId;
+    tap.t = performance.now();
+    Object.assign(tap, localEvent(e));
+  };
+
+  const onPointerUp = (e) => {
+    if (activePointers > 0) activePointers -= 1;
+    if (tap.multi || e.pointerId !== tap.pid) return;
+
+    const { x, y } = localEvent(e);
+    const moved = Math.hypot(x - tap.x, y - tap.y);
+    if (moved <= 5 && performance.now() - tap.t <= 600) openAt(x, y);
+  };
+
+  const onPointerCancel = () => {
+    if (activePointers > 0) activePointers -= 1;
+    tap.multi = true;
+  };
+
   canvas.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("pointerleave", onPointerLeave);
+  canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("pointerup", onPointerUp);
+  canvas.addEventListener("pointercancel", onPointerCancel);
   canvas.addEventListener("wheel", onWheel, { passive: false });
 
   const gesture = new Gesture(
@@ -99,15 +167,9 @@ export function bindControls({ canvas, mapEl, labelEl, viewport, tiles }) {
         tiles.schedule(50);
       },
 
-      onDragEnd({ tap, xy }) {
+      onDragEnd() {
         state.dragging = false;
-
-        if (tap) {
-          const { x, y } = localXY(xy);
-          openAt(x, y);
-        } else {
-          updateHover();
-        }
+        updateHover();
       },
 
       onPinchStart(g) {
@@ -155,6 +217,9 @@ export function bindControls({ canvas, mapEl, labelEl, viewport, tiles }) {
   return () => {
     canvas.removeEventListener("pointermove", onPointerMove);
     canvas.removeEventListener("pointerleave", onPointerLeave);
+    canvas.removeEventListener("pointerdown", onPointerDown);
+    canvas.removeEventListener("pointerup", onPointerUp);
+    canvas.removeEventListener("pointercancel", onPointerCancel);
     canvas.removeEventListener("wheel", onWheel);
     gesture.destroy?.();
   };

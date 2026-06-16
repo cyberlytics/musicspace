@@ -11,19 +11,32 @@
       @font-face {
         font-family: "JetBrains Mono";
         src: url("/src/fonts/JetBrainsMono-VariableFont_wght.ttf")
-          format("truetype");
-        font-weight: 1 999;
-        font-style: normal;
+          format("truetype-variations");
+        font-weight: 100 800;
         font-display: swap;
+      }
+      :root {
+        --bg: #0e0e10;
+        --fg: #f2f2f2;
+        --muted: #999;
+        --border: rgba(255, 255, 255, 0.1);
+        --border-hover: rgba(255, 255, 255, 0.6);
+        --button-border: rgba(255, 255, 255, 0.25);
+        --panel: rgba(14, 14, 16, 0.86);
+        --welcome: rgba(14, 14, 16, 0.55);
+        --font: "JetBrains Mono", monospace;
+      }
+      * {
+        box-sizing: border-box;
       }
       html,
       body {
         margin: 0;
         height: 100%;
         overflow: hidden;
-        background: #0e0e10;
-        color: #f2f2f2;
-        font-family: "JetBrains Mono";
+        background: var(--bg);
+        color: var(--fg);
+        font: 400 14px/1.4 var(--font);
       }
       #map {
         position: fixed;
@@ -36,20 +49,21 @@
         inset: 0;
         display: grid;
         place-items: center;
-        color: #999;
+        color: var(--muted);
         font-size: 14px;
+        font-weight: 350;
       }
       #label {
         position: fixed;
         z-index: 5;
         display: none;
-        pointer-events: none;
-        transform: translateX(-50%);
         max-width: 240px;
         padding: 6px 10px;
+        pointer-events: none;
         text-align: center;
-        background: rgba(14, 14, 16, 0.86);
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        transform: translateX(-50%);
+        background: var(--panel);
+        border: 1px solid var(--border);
         border-radius: 8px;
         backdrop-filter: blur(6px);
       }
@@ -65,28 +79,107 @@
       }
       #label .a {
         font-size: 12px;
-        color: #999;
+        font-weight: 350;
+        color: var(--muted);
       }
-      #hint {
+      #welcome {
         position: fixed;
-        left: 14px;
-        bottom: 12px;
+        inset: 0;
+        z-index: 20;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--welcome);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        transition: opacity 250ms ease;
+      }
+      #welcome.hidden {
+        opacity: 0;
         pointer-events: none;
-        user-select: none;
-        color: #999;
+      }
+      #welcome .card {
+        max-width: 500px;
+        text-align: center;
+      }
+      #welcome h1 {
+        margin: 0 0 12px;
+        font-size: 20px;
+        font-weight: 650;
+      }
+      #welcome p {
+        margin: 0 0 10px;
+        font-size: 13px;
+        font-weight: 400;
+        color: #ccc;
+      }
+      #welcome .desktop-note {
+        display: none;
         font-size: 12px;
-        max-width: 80vw;
+        font-weight: 350;
+        color: var(--muted);
+        margin: 25px 0;
+        max-width: 300px;
+      }
+      #welcome.is-mobile .desktop-note {
+        display: block;
+      }
+      #welcome .services {
+        display: flex;
+        justify-content: center;
+        gap: 22px;
+        margin-top: 18px;
+      }
+      #welcome button {
+        padding: 0;
+        font: inherit;
+        font-weight: 400;
+        font-variation-settings: "wght" 400;
+        color: inherit;
+        background: none;
+        border: none;
+        border-bottom: 1px solid var(--button-border);
+        cursor: pointer;
+        transition:
+          font-variation-settings 180ms ease,
+          color 180ms ease,
+          border-color 180ms ease;
+      }
+      #welcome button:hover,
+      #welcome button:focus-visible {
+        color: #fff;
+        border-color: var(--border-hover);
+        font-variation-settings: "wght" 700;
       }
     </style>
   </head>
   <body>
     <div id="map"></div>
     <div id="loading">Loading map…</div>
+
     <div id="label">
       <div class="t"></div>
       <div class="a"></div>
     </div>
-    <div id="hint">Scroll to zoom / drag to pan / click to open in Spotify</div>
+
+    <div id="welcome" class="hidden">
+      <div class="card">
+        <h1>welcome to musicspace</h1>
+        <p>
+          Discover relations between songs. Scroll or pinch to zoom, drag to
+          pan, and click a cover to open the track.
+        </p>
+        <p class="desktop-note">
+          For the best experience, open this site on desktop.
+        </p>
+        <p>Choose where to open songs:</p>
+        <div class="services">
+          <button type="button" data-service="spotify">Spotify</button>
+          <button type="button" data-service="apple">Apple Music</button>
+        </div>
+      </div>
+    </div>
+
     <script type="importmap">
       {
         "imports": {

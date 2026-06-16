@@ -2,16 +2,17 @@ import * as THREE from "three";
 
 import {
   ATLAS_DIR,
-  BASE_EXTRA_LEVELS,
+  DETAIL,
   SPREAD_PER_LEVEL,
-  TILE_BUDGET,
+  TILE_CACHE,
   TILE_DIR,
 } from "./config.js";
-import { json, spotifyId } from "./utils.js";
+import { json } from "./utils.js";
 
 const VERT = `
 attribute vec2 iCentre;
 attribute vec2 iUv;
+attribute float iDepth;
 
 uniform float uSpread;
 uniform vec2 uHalf;
@@ -22,7 +23,7 @@ varying vec2 vUv;
 void main() {
   vUv = iUv + uv * uCellUV;
   vec2 pos = iCentre * uSpread + position.xy * uHalf;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 0.0, 1.0);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, iDepth, 1.0);
 }
 `;
 
@@ -48,12 +49,13 @@ function overlaps(a, b) {
 }
 
 export class TileManager {
-  constructor({ scene, manifest, grid, viewport, uniforms }) {
+  constructor({ scene, manifest, grid, viewport, uniforms, renderer }) {
     this.scene = scene;
     this.manifest = manifest;
     this.grid = grid;
     this.viewport = viewport;
     this.uniforms = uniforms;
+    this.renderer = renderer;
 
     this.tiles = new Map();
     this.atlases = new Map();
@@ -62,6 +64,9 @@ export class TileManager {
 
     this.timer = null;
     this.textureLoader = new THREE.TextureLoader();
+
+    this.maxPop = manifest.max_popularity;
+    this.levelDepth = this.viewport.camera.far / (this.maxLevel + 2);
   }
 
   get maxLevel() {
@@ -77,7 +82,7 @@ export class TileManager {
       Math.log(this.viewport.spread) / Math.log(SPREAD_PER_LEVEL),
     );
 
-    return Math.max(0, Math.min(BASE_EXTRA_LEVELS + spreadLod, this.maxLevel));
+    return Math.max(0, Math.min(DETAIL + spreadLod, this.maxLevel));
   }
 
   schedule(delay = 70) {
@@ -120,6 +125,8 @@ export class TileManager {
     }
 
     this.evict(wanted);
+
+    this.onChange?.();
   }
 
   async loadTile(z, x, y) {
@@ -128,7 +135,7 @@ export class TileManager {
 
     try {
       const data = await json(`${TILE_DIR}/tile_${z}_${x}_${y}.json`);
-      await Promise.all(data.atlases.map((i) => this.loadAtlas(i)));
+      await Promise.all(data.atlases.map((id) => this.loadAtlas(id)));
 
       if (!this.tiles.has(key)) {
         this.tiles.set(key, this.buildTile(data));
@@ -141,18 +148,18 @@ export class TileManager {
     }
   }
 
-  loadAtlas(i) {
-    if (this.atlases.has(i)) {
-      return Promise.resolve(this.atlases.get(i));
+  loadAtlas(atlasId) {
+    if (this.atlases.has(atlasId)) {
+      return Promise.resolve(this.atlases.get(atlasId));
     }
 
-    if (this.atlasLoads.has(i)) {
-      return this.atlasLoads.get(i);
+    if (this.atlasLoads.has(atlasId)) {
+      return this.atlasLoads.get(atlasId);
     }
 
     const load = new Promise((resolve) => {
       this.textureLoader.load(
-        `${ATLAS_DIR}/atlas_${i}.webp`,
+        `${ATLAS_DIR}/atlas_${atlasId}.webp`,
         (texture) => {
           texture.colorSpace = THREE.SRGBColorSpace;
           texture.flipY = true;
@@ -162,111 +169,37 @@ export class TileManager {
           texture.wrapS = THREE.ClampToEdgeWrapping;
           texture.wrapT = THREE.ClampToEdgeWrapping;
 
-          this.atlases.set(i, texture);
+          this.renderer.initTexture(texture);
+
+          this.atlases.set(atlasId, texture);
           resolve(texture);
         },
         undefined,
         () => {
-          console.warn(`atlas_${i}.webp failed`);
+          console.warn(`atlas_${atlasId}.webp failed`);
           resolve(null);
         },
       );
     }).finally(() => {
-      this.atlasLoads.delete(i);
+      this.atlasLoads.delete(atlasId);
     });
 
-    this.atlasLoads.set(i, load);
+    this.atlasLoads.set(atlasId, load);
     return load;
   }
 
   buildTile(data) {
-    const count = data.id.length;
     const cellUV = this.grid.cell / this.grid.size;
-    const groups = new Map();
-
-    for (let i = 0; i < count; i++) {
-      const atlas = Math.floor(data.cell[i] / this.grid.perAtlas);
-
-      if (!groups.has(atlas)) groups.set(atlas, []);
-      groups.get(atlas).push(i);
-    }
-
     const meshes = [];
     const points = [];
 
-    for (const [atlas, ids] of groups) {
-      const texture = this.atlases.get(atlas);
-      if (!texture) continue;
+    for (const [atlasId, indices] of this.groupByAtlas(data)) {
+      const built = this.buildMesh(data, atlasId, indices, cellUV);
+      if (!built) continue;
 
-      const n = ids.length;
-      const centres = new Float32Array(n * 2);
-      const uvOffsets = new Float32Array(n * 2);
-
-      ids.forEach((i, q) => {
-        const cx = this.viewport.worldX(data.px[i]);
-        const cy = this.viewport.worldY(data.py[i]);
-
-        const local = data.cell[i] % this.grid.perAtlas;
-        const col = local % this.grid.perRow;
-        const row = Math.floor(local / this.grid.perRow);
-
-        centres[q * 2] = cx;
-        centres[q * 2 + 1] = cy;
-        uvOffsets[q * 2] = col * cellUV;
-        uvOffsets[q * 2 + 1] = 1 - row * cellUV - cellUV;
-
-        points.push({
-          id: spotifyId(data.id[i]),
-          name: data.name[i],
-          artist: data.artist[i],
-          bx: cx,
-          by: cy,
-        });
-      });
-
-      const geometry = new THREE.InstancedBufferGeometry();
-      geometry.instanceCount = n;
-      geometry.setIndex(
-        new THREE.BufferAttribute(new Uint16Array(QUAD_INDEX), 1),
-      );
-      geometry.setAttribute(
-        "position",
-        new THREE.BufferAttribute(new Float32Array(QUAD_POS), 3),
-      );
-      geometry.setAttribute(
-        "uv",
-        new THREE.BufferAttribute(new Float32Array(QUAD_UV), 2),
-      );
-      geometry.setAttribute(
-        "iCentre",
-        new THREE.InstancedBufferAttribute(centres, 2),
-      );
-      geometry.setAttribute(
-        "iUv",
-        new THREE.InstancedBufferAttribute(uvOffsets, 2),
-      );
-
-      const material = new THREE.ShaderMaterial({
-        uniforms: {
-          uSpread: this.uniforms.uSpread,
-          uHalf: this.uniforms.uHalf,
-          uMap: { value: texture },
-          uCellUV: { value: cellUV },
-        },
-        vertexShader: VERT,
-        fragmentShader: FRAG,
-        transparent: true,
-        depthWrite: false,
-      });
-
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.frustumCulled = false;
-      mesh.renderOrder = this.maxLevel - data.z;
-      mesh.visible = false;
-      mesh.userData.atlas = atlas;
-
-      this.scene.add(mesh);
-      meshes.push(mesh);
+      this.scene.add(built.mesh);
+      meshes.push(built.mesh);
+      points.push(...built.points);
     }
 
     return {
@@ -278,14 +211,122 @@ export class TileManager {
     };
   }
 
+  cellLayout(cell) {
+    const atlas = Math.floor(cell / this.grid.perAtlas);
+    const local = cell % this.grid.perAtlas;
+    return {
+      atlas,
+      col: local % this.grid.perRow,
+      row: Math.floor(local / this.grid.perRow),
+    };
+  }
+
+  groupByAtlas(data) {
+    const groups = new Map();
+
+    for (let i = 0; i < data.id.length; i++) {
+      const atlasId = this.cellLayout(data.cell[i]).atlas;
+
+      if (!groups.has(atlasId)) groups.set(atlasId, []);
+      groups.get(atlasId).push(i);
+    }
+
+    return groups;
+  }
+
+  buildMesh(data, atlasId, indices, cellUV) {
+    const texture = this.atlases.get(atlasId);
+    if (!texture) return null;
+
+    const n = indices.length;
+    const centres = new Float32Array(n * 2);
+    const uvOffsets = new Float32Array(n * 2);
+    const depths = new Float32Array(n);
+    const points = [];
+
+    indices.forEach((i, q) => {
+      const cx = this.viewport.worldX(data.px[i]);
+      const cy = this.viewport.worldY(data.py[i]);
+
+      const { col, row } = this.cellLayout(data.cell[i]);
+
+      const popNorm = Math.min(data.pop[i], this.maxPop) / (this.maxPop + 1);
+      const depth = (this.maxLevel - data.z + popNorm) * this.levelDepth;
+
+      centres[q * 2] = cx;
+      centres[q * 2 + 1] = cy;
+      uvOffsets[q * 2] = col * cellUV;
+      uvOffsets[q * 2 + 1] = 1 - row * cellUV - cellUV;
+      depths[q] = depth;
+
+      points.push({
+        id: data.id[i],
+        appleId: data.apple?.[i] ?? "",
+        name: data.name[i],
+        artist: data.artist[i],
+        bx: cx,
+        by: cy,
+        depth,
+      });
+    });
+
+    const geometry = new THREE.InstancedBufferGeometry();
+    geometry.instanceCount = n;
+    geometry.setIndex(
+      new THREE.BufferAttribute(new Uint16Array(QUAD_INDEX), 1),
+    );
+    geometry.setAttribute(
+      "position",
+      new THREE.BufferAttribute(new Float32Array(QUAD_POS), 3),
+    );
+    geometry.setAttribute(
+      "uv",
+      new THREE.BufferAttribute(new Float32Array(QUAD_UV), 2),
+    );
+    geometry.setAttribute(
+      "iCentre",
+      new THREE.InstancedBufferAttribute(centres, 2),
+    );
+    geometry.setAttribute(
+      "iUv",
+      new THREE.InstancedBufferAttribute(uvOffsets, 2),
+    );
+    geometry.setAttribute(
+      "iDepth",
+      new THREE.InstancedBufferAttribute(depths, 1),
+    );
+
+    const material = new THREE.ShaderMaterial({
+      uniforms: {
+        uSpread: this.uniforms.uSpread,
+        uHalf: this.uniforms.uHalf,
+        uMap: { value: texture },
+        uCellUV: { value: cellUV },
+      },
+      vertexShader: VERT,
+      fragmentShader: FRAG,
+      transparent: false,
+      depthTest: true,
+      depthWrite: true,
+    });
+
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = data.z;
+    mesh.visible = false;
+    mesh.userData.atlas = atlasId;
+
+    return { mesh, points };
+  }
+
   evict(wanted) {
-    if (this.tiles.size <= TILE_BUDGET) return;
+    if (this.tiles.size <= TILE_CACHE) return;
 
     const victims = [...this.tiles.entries()]
       .filter(([key]) => !wanted.has(key))
       .sort((a, b) => a[1].lastSeen - b[1].lastSeen);
 
-    let over = this.tiles.size - TILE_BUDGET;
+    let over = this.tiles.size - TILE_CACHE;
 
     for (const [key, tile] of victims) {
       if (over-- <= 0) break;
@@ -311,11 +352,11 @@ export class TileManager {
       }
     }
 
-    for (const [i, texture] of this.atlases) {
-      if (live.has(i)) continue;
+    for (const [atlasId, texture] of this.atlases) {
+      if (live.has(atlasId)) continue;
 
       texture.dispose();
-      this.atlases.delete(i);
+      this.atlases.delete(atlasId);
     }
   }
 
@@ -329,7 +370,7 @@ export class TileManager {
     const halfPxY = (this.uniforms.uHalf.value.y / halfH) * h * 0.5;
 
     let best = null;
-    let bestOrder = -Infinity;
+    let bestDepth = -Infinity;
 
     for (const tile of this.tiles.values()) {
       if (!tile.visible) continue;
@@ -344,10 +385,8 @@ export class TileManager {
         if (Math.abs(px - x) > halfPxX) continue;
         if (Math.abs(py - y) > halfPxY) continue;
 
-        const order = this.maxLevel - tile.z;
-
-        if (order > bestOrder) {
-          bestOrder = order;
+        if (p.depth > bestDepth) {
+          bestDepth = p.depth;
           best = { p, x, y };
         }
       }

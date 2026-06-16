@@ -1,11 +1,4 @@
-import {
-  BASE_ZOOM,
-  COVER_PX,
-  MIN_ZOOM,
-  PREFETCH,
-  VIEW_HALF,
-  WORLD,
-} from "./config.js";
+import { COVER_PX, MIN_ZOOM, PREFETCH, VIEW_HALF, WORLD } from "./config.js";
 import { clamp } from "./utils.js";
 
 export class Viewport {
@@ -16,7 +9,7 @@ export class Viewport {
 
     this.x = 0;
     this.y = 0;
-    this.zoom = BASE_ZOOM;
+    this.zoom = MIN_ZOOM;
     this.maxZoom = maxZoom;
 
     this.setBounds(bounds);
@@ -67,6 +60,13 @@ export class Viewport {
     return { halfW: halfH * aspect, halfH };
   }
 
+  ndc(px, py) {
+    return {
+      x: (px / this.el.clientWidth) * 2 - 1,
+      y: -((py / this.el.clientHeight) * 2 - 1),
+    };
+  }
+
   resize(renderer) {
     const w = this.el.clientWidth;
     const h = this.el.clientHeight;
@@ -92,15 +92,18 @@ export class Viewport {
     this.camera.updateProjectionMatrix();
 
     this.uniforms.uSpread.value = this.spread;
+
+    this.onChange?.();
   }
 
   screenToBase(px, py) {
     const { halfW, halfH } = this.halfExtents();
+    const { x: ndcX, y: ndcY } = this.ndc(px, py);
     const s = this.spread;
 
     return {
-      x: (this.x + ((px / this.el.clientWidth) * 2 - 1) * halfW) / s,
-      y: (this.y - ((py / this.el.clientHeight) * 2 - 1) * halfH) / s,
+      x: (this.x + ndcX * halfW) / s,
+      y: (this.y + ndcY * halfH) / s,
     };
   }
 
@@ -126,8 +129,7 @@ export class Viewport {
   }
 
   zoomAt(px, py, factor) {
-    const ndcX = (px / this.el.clientWidth) * 2 - 1;
-    const ndcY = -((py / this.el.clientHeight) * 2 - 1);
+    const { x: ndcX, y: ndcY } = this.ndc(px, py);
     const base = this.screenToBase(px, py);
 
     this.zoom = clamp(this.zoom * factor, MIN_ZOOM, this.maxZoom);
@@ -137,5 +139,16 @@ export class Viewport {
     this.y = base.y * this.spread - ndcY * halfH;
 
     this.sync();
+  }
+
+  reset() {
+    this.x = 0;
+    this.y = 0;
+    this.zoom = MIN_ZOOM;
+    this.sync();
+  }
+
+  isAtInitial() {
+    return this.x === 0 && this.y === 0 && this.zoom === MIN_ZOOM;
   }
 }
