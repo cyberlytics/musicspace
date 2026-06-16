@@ -3,23 +3,25 @@ from sqlalchemy import text
 from schemas import TrackInsert
 
 
-def insert_track(db: Session, data: TrackInsert):
-    """
-    Insert new track in PostgreSQL
-    db: Session
-    data: TrackInsert -> schema.py
-    """     
-    params = data.model_dump()
-    params["embedding"] = str(params["embedding"])
-    db.execute(
-        text("""
-            INSERT INTO tracks (track_uri, track_name, artist_name, artist_uri, album_uri, popularity, x_coord, y_coord, embedding)
-            VALUES (:track_uri, :track_name, :artist_name, :artist_uri, :album_uri, :popularity, :x_coord, :y_coord, CAST(:embedding AS vector))
-            ON CONFLICT (track_uri) DO NOTHING
-        """),
-        params
-    )
-    db.commit()
+def insert_track(db: Session, track: TrackInsert):
+    db.execute(text("""
+        INSERT INTO tracks (track_uri, track_uri_apple, track_name, album_uri, album_name, artwork_hash, popularity, x_coord, y_coord, embedding)
+        VALUES (:track_uri, :track_uri_apple, :track_name, :album_uri, :album_name, :artwork_hash, :popularity, :x_coord, :y_coord, :embedding)
+        ON CONFLICT (track_uri) DO NOTHING
+    """), {**track.model_dump(exclude={"artists"}), "embedding": str(track.embedding)})
+
+    for artist in track.artists:
+        db.execute(text("""
+            INSERT INTO artists (artist_uri, artist_name)
+            VALUES (:artist_uri, :artist_name)
+            ON CONFLICT (artist_uri) DO NOTHING
+        """), artist.model_dump())
+        db.execute(text("""
+            INSERT INTO track_artists (track_uri, artist_uri)
+            VALUES (:track_uri, :artist_uri)
+            ON CONFLICT DO NOTHING
+        """), {"track_uri": track.track_uri, "artist_uri": artist.artist_uri})
+
 
 def delete_track(db: Session, track_uri: str):
     db.execute(
@@ -27,6 +29,20 @@ def delete_track(db: Session, track_uri: str):
         {"track_uri": track_uri}
     )
     db.commit()
+
+
+def get_artists_by_track(db: Session, track_uri: str) -> list:
+    result = db.execute(
+        text("""
+            SELECT a.artist_uri, a.artist_name
+            FROM artists a
+            JOIN track_artists ta ON a.artist_uri = ta.artist_uri
+            WHERE ta.track_uri = :track_uri
+        """),
+        {"track_uri": track_uri}
+    )
+    return result.mappings().all()
+
 
 def fulltext_search(db: Session, query: str, limit: int = 10):
     """
@@ -37,15 +53,21 @@ def fulltext_search(db: Session, query: str, limit: int = 10):
     """
     result = db.execute(
         text("""
-            SELECT track_uri, track_name, artist_name, artist_uri, album_uri, popularity, x_coord, y_coord
+            SELECT track_uri, track_uri_apple, track_name, album_uri, album_name, artwork_hash, popularity, x_coord, y_coord
             FROM tracks
-            WHERE to_tsvector('simple', coalesce(track_name, '') || ' ' || coalesce(artist_name, ''))
-                @@ plainto_tsquery('simple', :query)
+            WHERE to_tsvector('simple', coalesce(track_name, '')) @@ plainto_tsquery('simple', :query)
+            UNION
+            SELECT t.track_uri, t.track_uri_apple, t.track_name, t.album_uri, t.album_name, t.artwork_hash, t.popularity, t.x_coord, t.y_coord
+            FROM tracks t
+            JOIN track_artists ta ON t.track_uri = ta.track_uri
+            JOIN artists a ON ta.artist_uri = a.artist_uri
+            WHERE to_tsvector('simple', coalesce(a.artist_name, '')) @@ plainto_tsquery('simple', :query)
             LIMIT :limit
         """),
         {"query": query, "limit": limit}
     )
     return result.mappings().all()
+
 
 def get_tracks_by_coords(db: Session, x: float, y: float, size: float, min_pop: int, max_pop: int) -> list:
     """
@@ -54,7 +76,7 @@ def get_tracks_by_coords(db: Session, x: float, y: float, size: float, min_pop: 
     """
     result = db.execute(
         text("""
-            SELECT track_uri, track_name, artist_name, artist_uri, album_uri, popularity, x_coord, y_coord
+            SELECT track_uri, track_uri_apple, track_name, album_uri, album_name, artwork_hash, popularity, x_coord, y_coord
             FROM tracks
             WHERE x_coord >= :x AND x_coord <= :x_max
               AND y_coord >= :y AND y_coord <= :y_max
@@ -63,6 +85,7 @@ def get_tracks_by_coords(db: Session, x: float, y: float, size: float, min_pop: 
         {"x": x, "x_max": x + size, "y": y, "y_max": y + size, "min_pop": min_pop, "max_pop": max_pop}
     )
     return result.mappings().all()
+
 
 def find_similar_tracks(db: Session, track_uri: str, limit: int = 10):
     """
@@ -81,7 +104,7 @@ def find_similar_tracks(db: Session, track_uri: str, limit: int = 10):
 
     result = db.execute(
         text("""
-            SELECT track_uri, track_name, artist_name, artist_uri, album_uri, popularity
+            SELECT track_uri, track_uri_apple, track_name, album_uri, album_name, artwork_hash, popularity, x_coord, y_coord
             FROM tracks
             WHERE track_uri != :uri
             ORDER BY embedding <=> CAST(:vec AS vector)

@@ -5,14 +5,6 @@ from sqlalchemy.orm import Session
 
 app = FastAPI ()
 
-@app.post("/insert_song/")
-def insert_song(track: schemas.TrackInsert, db: Session = Depends(get_db)):
-    """
-    RestAPI for Inserting Tracks
-    """
-    services.insert_track(db, track)
-    return {"status": "ok"}
-
 @app.get("/api/search")
 def search_song(query: str, db: Session = Depends(get_db)):
     """
@@ -31,6 +23,14 @@ def get_similar(id: str, limit: int, db: Session = Depends(get_db)):
     """
     return services.find_similar_tracks(db, id, limit)
 
+
+
+@app.get("/api/artists/{track_uri}", response_model=list[schemas.ArtistBase])
+def get_artists(track_uri: str, db: Session = Depends(get_db)):
+    """
+    Returns all artists for a given track
+    """
+    return services.get_artists_by_track(db, track_uri)
 
 
 @app.get("/health")
