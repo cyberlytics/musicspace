@@ -2,43 +2,50 @@ CREATE EXTENSION IF NOT EXISTS vector;
 
 ------ TABLES ------
 
--- storing tacks with embedding and metadata
 CREATE TABLE tracks (
-    track_uri text primary key,
-    track_name text,
-    artist_name text,
-    artist_uri text,
-    album_uri text,
-    popularity real,
-    x_coord real,
-    y_coord real,
-    embedding vector(40)
+    track_uri       text PRIMARY KEY,
+    track_uri_apple BIGINT,
+    track_name      text,
+    album_uri       text,
+    album_name      text,
+    artwork_hash    text,
+    popularity      SMALLINT,
+    x_coord         REAL,
+    y_coord         REAL,
+    embedding       vector(40)
 );
 
--- storing regions 
-CREATE TABLE regions(
-    region_id int primary key,
-    label text,
-    centroid_x real,
-    centroid_y real
+CREATE TABLE artists (
+    artist_uri  text PRIMARY KEY,
+    artist_name text
 );
 
+CREATE TABLE track_artists (
+    track_uri  text REFERENCES tracks(track_uri),
+    artist_uri text REFERENCES artists(artist_uri),
+    PRIMARY KEY (track_uri, artist_uri)
+);
 
--- representing relation
-CREATE TABLE tracks_regions(
-    track_uri text references tracks(track_uri),
-    region_id int references regions(region_id)
+CREATE TABLE regions (
+    region_id  int PRIMARY KEY,
+    label      text,
+    centroid_x REAL,
+    centroid_y REAL
+);
+
+CREATE TABLE tracks_regions (
+    track_uri text REFERENCES tracks(track_uri),
+    region_id int  REFERENCES regions(region_id)
 );
 
 ------ INDICES ------
 
--- full text search index
-CREATE INDEX tracks_fts_idx ON tracks 
-  USING gin(to_tsvector('simple', 
-    coalesce(track_name, '') || ' ' || coalesce(artist_name, '')
-  ));
+CREATE INDEX tracks_fts_idx ON tracks
+  USING gin(to_tsvector('simple', coalesce(track_name, '')));
 
--- vector index HNSW
-CREATE INDEX tracks_embedding_idx ON tracks 
+CREATE INDEX artists_fts_idx ON artists
+  USING gin(to_tsvector('simple', coalesce(artist_name, '')));
+
+CREATE INDEX tracks_embedding_idx ON tracks
   USING hnsw (embedding vector_cosine_ops)
   WITH (m = 16, ef_construction = 64);
