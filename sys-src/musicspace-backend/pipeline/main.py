@@ -11,7 +11,7 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
 
 from services import insert_track
-from schemas import TrackInsert, ArtistBase
+from schemas import TrackInsert, ArtistBase, AlbumBase
 from db import get_db
 
 DATA_DIR = os.path.join(BASE_DIR, "data")
@@ -138,7 +138,9 @@ def parse_track_record(mm, pos: int) -> tuple[dict, int]:
     apple_raw = mm[pos:pos+apple_len].decode("ascii") if apple_len > 0 else None
     pos += apple_len
 
-    pos += 12  # skip
+    isrc_raw = mm[pos:pos+12]
+    isrc = isrc_raw.decode("ascii", errors="ignore").strip("\x00") or None
+    pos += 12
 
     album_hex = mm[pos:pos+16].hex()
     pos += 16
@@ -173,6 +175,7 @@ def parse_track_record(mm, pos: int) -> tuple[dict, int]:
     return {
         "hex_id":       hex_id,
         "apple_int":    int(apple_raw) if apple_raw else None,
+        "isrc":         isrc,
         "album_hex":    album_hex,
         "track_name":   track_name,
         "album_name":   album_name,
@@ -190,10 +193,13 @@ def build_track_insert(record: dict, coords_index, model) -> TrackInsert:
     return TrackInsert(
         track_uri=hex_to_base62(record["hex_id"]),
         track_uri_apple=record["apple_int"],
+        isrc=record["isrc"],
         track_name=record["track_name"],
-        album_uri=hex_to_base62(record["album_hex"]),
-        album_name=record["album_name"],
-        artwork_hash=record["artwork_hash"],
+        album=AlbumBase(
+            album_uri=hex_to_base62(record["album_hex"]),
+            album_name=record["album_name"],
+            artwork_hash=record["artwork_hash"],
+        ),
         popularity=record["popularity"],
         x_coord=float(coords["x"]),
         y_coord=float(coords["y"]),

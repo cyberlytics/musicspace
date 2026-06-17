@@ -4,12 +4,45 @@ from schemas import TrackInsert
 
 
 def insert_track(db: Session, track: TrackInsert):
+    # Album
     db.execute(text("""
-        INSERT INTO tracks (track_uri, track_uri_apple, track_name, album_uri, album_name, artwork_hash, popularity, x_coord, y_coord, embedding)
-        VALUES (:track_uri, :track_uri_apple, :track_name, :album_uri, :album_name, :artwork_hash, :popularity, :x_coord, :y_coord, :embedding)
-        ON CONFLICT (track_uri) DO NOTHING
-    """), {**track.model_dump(exclude={"artists"}), "embedding": str(track.embedding)})
+        INSERT INTO albums (album_uri, album_name, artwork_hash)
+        VALUES (:album_uri, :album_name, :artwork_hash)
+        ON CONFLICT (album_uri) DO NOTHING
+    """), track.album.model_dump())
 
+    # ISRC dedup — if already exists
+    existing = db.execute(
+        text("SELECT track_uri FROM tracks WHERE isrc = :isrc"),
+        {"isrc": track.isrc}
+    ).mappings().first()
+
+    if existing:
+        db.execute(text("""
+            INSERT INTO track_aliases (alias_uri, track_uri)
+            VALUES (:alias_uri, :track_uri)
+            ON CONFLICT DO NOTHING
+        """), {"alias_uri": track.track_uri, "track_uri": existing["track_uri"]})
+        return
+
+    # Canonical track
+    db.execute(text("""
+        INSERT INTO tracks (track_uri, track_uri_apple, isrc, track_name, album_uri, popularity, x_coord, y_coord, embedding)
+        VALUES (:track_uri, :track_uri_apple, :isrc, :track_name, :album_uri, :popularity, :x_coord, :y_coord, :embedding)
+        ON CONFLICT DO NOTHING
+    """), {
+        "track_uri":       track.track_uri,
+        "track_uri_apple": track.track_uri_apple,
+        "isrc":            track.isrc,
+        "track_name":      track.track_name,
+        "album_uri":       track.album.album_uri,
+        "popularity":      track.popularity,
+        "x_coord":         track.x_coord,
+        "y_coord":         track.y_coord,
+        "embedding":       str(track.embedding),
+    })
+
+    # Artists
     for artist in track.artists:
         db.execute(text("""
             INSERT INTO artists (artist_uri, artist_name)
@@ -53,12 +86,15 @@ def fulltext_search(db: Session, query: str, limit: int = 10):
     """
     result = db.execute(
         text("""
-            SELECT track_uri, track_uri_apple, track_name, album_uri, album_name, artwork_hash, popularity, x_coord, y_coord
-            FROM tracks
-            WHERE to_tsvector('simple', coalesce(track_name, '')) @@ plainto_tsquery('simple', :query)
+            SELECT t.track_uri, t.track_uri_apple, t.track_name, t.album_uri,
+                   al.album_name, al.artwork_hash, t.popularity, t.x_coord, t.y_coord
+            FROM tracks t LEFT JOIN albums al ON t.album_uri = al.album_uri
+            WHERE to_tsvector('simple', coalesce(t.track_name, '')) @@ plainto_tsquery('simple', :query)
             UNION
-            SELECT t.track_uri, t.track_uri_apple, t.track_name, t.album_uri, t.album_name, t.artwork_hash, t.popularity, t.x_coord, t.y_coord
+            SELECT t.track_uri, t.track_uri_apple, t.track_name, t.album_uri,
+                   al.album_name, al.artwork_hash, t.popularity, t.x_coord, t.y_coord
             FROM tracks t
+            LEFT JOIN albums al ON t.album_uri = al.album_uri
             JOIN track_artists ta ON t.track_uri = ta.track_uri
             JOIN artists a ON ta.artist_uri = a.artist_uri
             WHERE to_tsvector('simple', coalesce(a.artist_name, '')) @@ plainto_tsquery('simple', :query)
@@ -76,11 +112,12 @@ def get_tracks_by_coords(db: Session, x: float, y: float, size: float, min_pop: 
     """
     result = db.execute(
         text("""
-            SELECT track_uri, track_uri_apple, track_name, album_uri, album_name, artwork_hash, popularity, x_coord, y_coord
-            FROM tracks
-            WHERE x_coord >= :x AND x_coord <= :x_max
-              AND y_coord >= :y AND y_coord <= :y_max
-              AND popularity >= :min_pop AND popularity <= :max_pop
+            SELECT t.track_uri, t.track_uri_apple, t.track_name, t.album_uri,
+                   al.album_name, al.artwork_hash, t.popularity, t.x_coord, t.y_coord
+            FROM tracks t LEFT JOIN albums al ON t.album_uri = al.album_uri
+            WHERE t.x_coord >= :x AND t.x_coord <= :x_max
+              AND t.y_coord >= :y AND t.y_coord <= :y_max
+              AND t.popularity >= :min_pop AND t.popularity <= :max_pop
         """),
         {"x": x, "x_max": x + size, "y": y, "y_max": y + size, "min_pop": min_pop, "max_pop": max_pop}
     )
@@ -104,10 +141,11 @@ def find_similar_tracks(db: Session, track_uri: str, limit: int = 10):
 
     result = db.execute(
         text("""
-            SELECT track_uri, track_uri_apple, track_name, album_uri, album_name, artwork_hash, popularity, x_coord, y_coord
-            FROM tracks
-            WHERE track_uri != :uri
-            ORDER BY embedding <=> CAST(:vec AS vector)
+            SELECT t.track_uri, t.track_uri_apple, t.track_name, t.album_uri,
+                   al.album_name, al.artwork_hash, t.popularity, t.x_coord, t.y_coord
+            FROM tracks t LEFT JOIN albums al ON t.album_uri = al.album_uri
+            WHERE t.track_uri != :uri
+            ORDER BY t.embedding <=> CAST(:vec AS vector)
             LIMIT :limit
         """),
         {"uri": track_uri, "vec": str(row["embedding"]), "limit": limit}

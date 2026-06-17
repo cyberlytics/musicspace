@@ -2,6 +2,12 @@ CREATE EXTENSION IF NOT EXISTS vector;
 
 ------ TABLES ------
 
+CREATE TABLE albums (
+    album_uri    text PRIMARY KEY,
+    album_name   text,
+    artwork_hash text
+);
+
 CREATE TABLE tracks (
     track_uri       text NOT NULL,
     track_uri_apple BIGINT,
@@ -21,12 +27,6 @@ CREATE TABLE tracks (
 CREATE TABLE track_aliases (
     alias_uri  text PRIMARY KEY,
     track_uri  text NOT NULL REFERENCES tracks(track_uri) ON DELETE CASCADE
-);
-
-CREATE TABLE albums (
-    album_uri    text PRIMARY KEY,
-    album_name   text,
-    artwork_hash text
 );
 
 CREATE TABLE artists (
@@ -49,7 +49,7 @@ CREATE TABLE regions (
     tile_depth SMALLINT NOT NULL DEFAULT 0
 );
 
-CREATE TABLE tracks_regions (
+CREATE TABLE tracks_region (
     track_uri text REFERENCES tracks(track_uri),
     region_id int  REFERENCES regions(region_id)
 );
