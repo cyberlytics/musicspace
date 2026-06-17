@@ -17,7 +17,7 @@ def main(out_dir: str) -> None:
     )
 
     # check COVER_CACHE_DIR for already-fetched data before hitting any external source
-    # query db + render + write files into out_dir
+    # query db + calculate tiles + write tile depth to db + render atlases + write files into out_dir
 
     with open(os.path.join(out_dir, "demo.txt"), "w") as f:
         f.write("musicspace frontend-pipeline demo file\n")

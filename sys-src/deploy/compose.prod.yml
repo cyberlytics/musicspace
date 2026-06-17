@@ -27,6 +27,8 @@ services:
         condition: service_healthy
       pipeline:
         condition: service_completed_successfully
+      frontend-pipeline:
+        condition: service_completed_successfully
     expose:
       - "8000"
     healthcheck:
@@ -50,9 +52,6 @@ services:
   frontend:
     image: ${DOCKER_IMAGE_FRONTEND}:${IMAGE_TAG:-latest}
     restart: unless-stopped
-    depends_on:
-      backend:
-        condition: service_healthy
     ports:    
       - "443:443"
     volumes:

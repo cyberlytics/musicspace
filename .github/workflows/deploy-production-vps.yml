@@ -62,4 +62,4 @@ jobs:
 
       - name: Run deployment
         run: |
-          ssh hetzner-deploy "sudo /usr/local/bin/deploy-music-map"
+          ssh hetzner-deploy "sudo systemd-run --no-block --unit=music-map-deploy /usr/local/bin/deploy-music-map"
