@@ -14,7 +14,7 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
-  
+
   backend:
     build:
       context: ./musicspace-backend
@@ -25,6 +25,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      pipeline:
+        condition: service_completed_successfully
     env_file:
       - .env
     healthcheck:
@@ -46,7 +48,7 @@ services:
       - .env
     volumes:
       - ./musicspace-backend/data:/app/data
-      
+
   frontend:
     build:
       context: ./musicspace-frontend
@@ -78,6 +80,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      pipeline:
+        condition: service_completed_successfully
     env_file:
       - .env
       - r2.env
