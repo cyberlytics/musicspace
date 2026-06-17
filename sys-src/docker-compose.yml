@@ -23,10 +23,6 @@ services:
     ports:
       - "8000:8000"
     depends_on:
-      db:
-        condition: service_healthy
-      pipeline:
-        condition: service_completed_successfully
       frontend-pipeline:
         condition: service_completed_successfully
     env_file:
@@ -60,6 +56,9 @@ services:
       - .env
     ports:
       - "443:443"
+    depends_on:
+      backend:
+        condition: service_healthy
     volumes:
       - ./cf_cert.pem:/etc/nginx/ssl/cf_cert.pem:ro
       - ./cf_key.pem:/etc/nginx/ssl/cf_key.pem:ro
@@ -77,8 +76,6 @@ services:
       dockerfile: Dockerfile
     restart: "no"
     depends_on:
-      db:
-        condition: service_healthy
       pipeline:
         condition: service_completed_successfully
     env_file:
