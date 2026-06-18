@@ -35,6 +35,7 @@ def write_str(buf: bytearray, s: str):
 def make_track_record(
     track_id: bytes = bytes(16),
     apple_id: str | None = None,
+    isrc: str = "USUM71700699",
     album_id: bytes = bytes(16),
     track_name: str = "Test Track",
     album_name: str = "Test Album",
@@ -49,7 +50,7 @@ def make_track_record(
         buf.extend(apple_id.encode("ascii"))
     else:
         write_varint(buf, 0)
-    buf.extend(b"\x00" * 12)  # isrc
+    buf.extend(isrc.encode("ascii"))  # isrc (always 12 bytes)
     buf.extend(album_id)
     write_str(buf, track_name)
     write_str(buf, album_name)
@@ -129,6 +130,7 @@ def test_parse_track_record_fields():
 
     assert record["hex_id"] == "bfe8cf67df8f46ae999a341add9f100b"
     assert record["apple_int"] == 1234567890
+    assert record["isrc"] == "USUM71700699"
     assert record["track_name"] == "My Song"
     assert record["album_name"] == "My Album"
     assert record["popularity"] == 30
@@ -156,6 +158,7 @@ def test_build_track_insert():
     record = {
         "hex_id":       "aaa",
         "apple_int":    None,
+        "isrc":         "USUM71700699",
         "album_hex":    "bbb",
         "track_name":   "Song",
         "album_name":   "Album",
@@ -165,6 +168,9 @@ def test_build_track_insert():
     }
     track = build_track_insert(record, coords_index, model)
     assert track.track_uri == hex_to_base62("aaa")
+    assert track.isrc == "USUM71700699"
+    assert track.album.album_uri == hex_to_base62("bbb")
+    assert track.album.album_name == "Album"
     assert track.x_coord == 1.0
     assert track.y_coord == 2.0
     assert len(track.embedding) == 40
