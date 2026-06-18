@@ -90,7 +90,7 @@ def train_embedding_model(corpus: PlaylistCorpus, save_model=True):
         vector_size=40,
         window=5,
         min_count=1,
-        workers=4
+        workers=12
     )
     print("Training finished")
 
