@@ -264,6 +264,7 @@ export class TileManager {
         appleId: data.apple?.[i] ?? "",
         name: data.name[i],
         artist: data.artist[i],
+        extraArtists: data.extra?.[i] ?? 0,
         bx: cx,
         by: cy,
         depth,

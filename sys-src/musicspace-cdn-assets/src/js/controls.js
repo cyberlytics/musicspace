@@ -6,6 +6,11 @@ function getService() {
   return localStorage.getItem(SERVICE_KEY) === "apple" ? "apple" : "spotify";
 }
 
+function formatArtist(p) {
+  if (!p.artist) return "";
+  return p.extraArtists > 0 ? `${p.artist} +${p.extraArtists}` : p.artist;
+}
+
 function openTrack(p) {
   const service = getService();
 
@@ -72,7 +77,7 @@ export function bindControls({ canvas, mapEl, labelEl, viewport, tiles }) {
     setCursor("pointer");
 
     titleEl.textContent = hit.p.name || "Untitled";
-    artistEl.textContent = hit.p.artist || "";
+    artistEl.textContent = formatArtist(hit.p);
 
     labelEl.style.left = `${hit.x}px`;
     labelEl.style.top = `${hit.y + coverHalfPx() + 6}px`;
