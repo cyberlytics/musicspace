@@ -3,20 +3,93 @@ from sqlalchemy import text
 from schemas import TrackInsert
 
 
+def insert_tracks_batch(db: Session, tracks: list[TrackInsert]):
+    if not tracks:
+        return
+
+    # albums
+    db.execute(text("""
+        INSERT INTO albums (album_uri, album_name, artwork_hash)
+        VALUES (:album_uri, :album_name, :artwork_hash)
+        ON CONFLICT (album_uri) DO NOTHING
+    """), [t.album.model_dump() for t in tracks])
+
+    # tracks -> ON CONFLICT DO NOTHING (isrc) 
+    db.execute(text("""
+        INSERT INTO tracks (track_uri, track_uri_apple, isrc, track_name, album_uri, popularity, x_coord, y_coord, embedding)
+        VALUES (:track_uri, :track_uri_apple, :isrc, :track_name, :album_uri, :popularity, :x_coord, :y_coord, :embedding)
+        ON CONFLICT (isrc) DO NOTHING
+    """), [{
+        "track_uri":       t.track_uri,
+        "track_uri_apple": t.track_uri_apple,
+        "isrc":            t.isrc,
+        "track_name":      t.track_name,
+        "album_uri":       t.album.album_uri,
+        "popularity":      t.popularity,
+        "x_coord":         t.x_coord,
+        "y_coord":         t.y_coord,
+        "embedding":       "[" + ",".join(map(str, t.embedding)) + "]",
+    } for t in tracks])
+
+    # search first imported URIs
+    isrcs = [t.isrc for t in tracks]
+    rows = db.execute(
+        text("SELECT isrc, track_uri FROM tracks WHERE isrc = ANY(:isrcs)"),
+        {"isrcs": isrcs}
+    ).mappings().all()
+    isrc_to_canonical = {r["isrc"]: r["track_uri"] for r in rows}
+
+    # aliases for duplicates
+    aliases = [
+        {"alias_uri": t.track_uri, "track_uri": isrc_to_canonical[t.isrc]}
+        for t in tracks
+        if t.isrc in isrc_to_canonical and isrc_to_canonical[t.isrc] != t.track_uri
+    ]
+    if aliases:
+        db.execute(text("""
+            INSERT INTO track_aliases (alias_uri, track_uri)
+            VALUES (:alias_uri, :track_uri)
+            ON CONFLICT DO NOTHING
+        """), aliases)
+
+    # artists and track_artists (for first imported tracks)
+    artists, track_artists = [], []
+    for t in tracks:
+        if isrc_to_canonical.get(t.isrc) != t.track_uri:
+            continue
+        for a in t.artists:
+            artists.append(a.model_dump())
+            track_artists.append({"track_uri": t.track_uri, "artist_uri": a.artist_uri})
+
+    if artists:
+        db.execute(text("""
+            INSERT INTO artists (artist_uri, artist_name)
+            VALUES (:artist_uri, :artist_name)
+            ON CONFLICT (artist_uri) DO NOTHING
+        """), artists)
+    if track_artists:
+        db.execute(text("""
+            INSERT INTO track_artists (track_uri, artist_uri)
+            VALUES (:track_uri, :artist_uri)
+            ON CONFLICT DO NOTHING
+        """), track_artists)
+
+
 def insert_track(db: Session, track: TrackInsert):
-    # Album
+    # album
     db.execute(text("""
         INSERT INTO albums (album_uri, album_name, artwork_hash)
         VALUES (:album_uri, :album_name, :artwork_hash)
         ON CONFLICT (album_uri) DO NOTHING
     """), track.album.model_dump())
 
-    # ISRC dedup — if already exists
+    # check if track already exists
     existing = db.execute(
         text("SELECT track_uri FROM tracks WHERE isrc = :isrc"),
         {"isrc": track.isrc}
     ).mappings().first()
 
+    # imported as alias
     if existing:
         db.execute(text("""
             INSERT INTO track_aliases (alias_uri, track_uri)
@@ -25,7 +98,7 @@ def insert_track(db: Session, track: TrackInsert):
         """), {"alias_uri": track.track_uri, "track_uri": existing["track_uri"]})
         return
 
-    # Canonical track
+    # first import
     db.execute(text("""
         INSERT INTO tracks (track_uri, track_uri_apple, isrc, track_name, album_uri, popularity, x_coord, y_coord, embedding)
         VALUES (:track_uri, :track_uri_apple, :isrc, :track_name, :album_uri, :popularity, :x_coord, :y_coord, :embedding)
@@ -39,10 +112,10 @@ def insert_track(db: Session, track: TrackInsert):
         "popularity":      track.popularity,
         "x_coord":         track.x_coord,
         "y_coord":         track.y_coord,
-        "embedding":       str(track.embedding),
+        "embedding":       "[" + ",".join(map(str, track.embedding)) + "]",
     })
 
-    # Artists
+    # artists
     for artist in track.artists:
         db.execute(text("""
             INSERT INTO artists (artist_uri, artist_name)
@@ -54,14 +127,6 @@ def insert_track(db: Session, track: TrackInsert):
             VALUES (:track_uri, :artist_uri)
             ON CONFLICT DO NOTHING
         """), {"track_uri": track.track_uri, "artist_uri": artist.artist_uri})
-
-
-def delete_track(db: Session, track_uri: str):
-    db.execute(
-        text("DELETE FROM tracks WHERE track_uri = :track_uri"),
-        {"track_uri": track_uri}
-    )
-    db.commit()
 
 
 def get_artists_by_track(db: Session, track_uri: str) -> list:

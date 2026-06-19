@@ -224,11 +224,14 @@ However, their analysis focused on aggregate platform-level effects rather than 
         Kaggle is used to conveniently manage dataset uploads and downloads. We initially used the publicly available Million Playlist Dataset 
         \cite{spotify_million} and later switched to a privately uploaded version. The dataset is pulled automatically on first deployment.
 
-        After downloading, the dataset is read with pandas, preprocessed, and used to train Gensim's Word2Vec embedding model sequentially 
-        over the playlist data.
+        In the following we are only explaining the approach with our private dataset.
+
+        After downloading, this dataset is read with a self-written binary parser. To keep memory usage independent of dataset size, the parser uses a memory-mapped file instead of loading the entire 
+        file into RAM.
+        The parsed data is then directly preprocessed and used to train Gensim's Word2Vec embedding model sequentially over the playlist data.
 
         A subset of these embeddings is then used to train the UMAP dimensionality reducer. The trained model is applied to all embedded vectors to obtain
-        2D coordinates for each track, which are subsequently stored and served as the basis for the music map.
+        2D coordinates for each track, which are subsequently stored in the database and served as the basis for the music map.
         
      
         \begin{figure}[h]
@@ -240,10 +243,10 @@ However, their analysis focused on aggregate platform-level effects rather than 
             box/.style={rectangle, draw, rounded corners=3pt, minimum width=2.2cm, minimum height=0.9cm, align=center, font=\small},
             arr/.style={-{Stealth}, thick}]
             \node[box, fill=white]  (dl)     {Kaggle\\Download};
-            \node[box, fill=white, right=of dl]  (pre)    {pandas\\Preprocessing};
+            \node[box, fill=white, right=of dl]  (pre)    {binary\\Preprocessing};
             \node[box, fill=white,  right=of pre] (w2v)    {Word2Vec\\Training};
             \node[box, fill=white,   right=of w2v] (umap)   {UMAP\\Reduction};
-            \node[box, fill=white,   right=of umap](store)  {Store\\2D Coords};
+            \node[box, fill=white,   right=of umap](store)  {Store\\Tracks};
 
             \draw[arr] (dl)    -- (pre);
             \draw[arr] (pre)   -- (w2v);
@@ -256,6 +259,7 @@ However, their analysis focused on aggregate platform-level effects rather than 
         \label{fig:pipeline}
         \end{figure}
 
+        
        % TODO: Add region generation step once implemented
        
 
