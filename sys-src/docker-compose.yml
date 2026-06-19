@@ -14,7 +14,7 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
-  
+
   backend:
     build:
       context: ./musicspace-backend
@@ -23,8 +23,8 @@ services:
     ports:
       - "8000:8000"
     depends_on:
-      db:
-        condition: service_healthy
+      frontend-pipeline:
+        condition: service_completed_successfully
     env_file:
       - .env
     healthcheck:
@@ -46,23 +46,44 @@ services:
       - .env
     volumes:
       - ./musicspace-backend/data:/app/data
-      
+
   frontend:
     build:
       context: ./musicspace-frontend
       dockerfile: Dockerfile
     restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "443:443"
     depends_on:
       backend:
         condition: service_healthy
-    ports:
-      - "80:80"
+    volumes:
+      - ./cf_cert.pem:/etc/nginx/ssl/cf_cert.pem:ro
+      - ./cf_key.pem:/etc/nginx/ssl/cf_key.pem:ro
+      - ./cloudflare_ca.pem:/etc/nginx/ssl/cloudflare_ca.pem:ro
     healthcheck:
-      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null || exit 1" ]
+      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health >/dev/null || exit 1" ]
       interval: 15s
       timeout: 5s
       retries: 5
-      start_period: 10s
+      start_period: 20s
+
+  frontend-pipeline:
+    build:
+      context: ./musicspace-frontend/pipeline
+      dockerfile: Dockerfile
+    restart: "no"
+    depends_on:
+      pipeline:
+        condition: service_completed_successfully
+    env_file:
+      - .env
+      - r2.env
+    volumes:
+      - ./musicspace-backend/data:/app/data
 
 volumes:
   pgdata:
+    

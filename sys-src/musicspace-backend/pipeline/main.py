@@ -1,67 +1,96 @@
-import pandas as pd
+import mmap
 import numpy as np
-import json
+import pandas as pd
 from gensim.models import Word2Vec
-from gensim.test.utils import common_texts
 import sys
 import os
 import umap
+import kagglehub
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
 
-from services import *
-from schemas import *
-from db import *
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-import kagglehub
+from services import insert_track
+from schemas import TrackInsert, ArtistBase, AlbumBase
+from db import get_db
 
 DATA_DIR = os.path.join(BASE_DIR, "data")
-CACHE_PATH = os.path.join(DATA_DIR, "datasets", "himanshuwagh", "spotify-million", "versions", "1", "data")
 DONE_FLAG = os.path.join(DATA_DIR, ".pipeline_done")
-UMAP_SAMPLE_SIZE = 100_000
 
-def download_dataset():
-    """
-    Downloads the One Million Playlist Dataset from Kaggle
-    """
 
-    if not os.path.exists(CACHE_PATH) or not os.listdir(CACHE_PATH):
-        print("Start Download:")
-        os.environ["KAGGLEHUB_CACHE"] = DATA_DIR
-        path = kagglehub.dataset_download("himanshuwagh/spotify-million")
-    else:
-        print("Dataset is downloaded already")
-        path = CACHE_PATH
-
+def download_dataset() -> str:
+    os.environ["KAGGLEHUB_CACHE"] = DATA_DIR
+    print("Downloading dataset...")
+    path = kagglehub.dataset_download("mattisschulte/spotify-playlist-dataset")
     print("Path to dataset files:", path)
+    return path
+
+
+DATASET_DIR    = os.getenv("DATASET_DIR", None)
+PLAYLISTS_BIN  = None   # limit of playlists
+TRACK_META_BIN = None   # limit of songs
+DONE_FLAG    = os.path.join(DATA_DIR, ".pipeline_done")
+
+UMAP_SAMPLE_SIZE  = 100_000
+BATCH_SIZE        = 1_000
+
+# Set via env to limit processing (disabled by default)
+PLAYLIST_LIMIT = int(os.getenv("PLAYLIST_LIMIT", 0)) or None
+TRACK_LIMIT    = int(os.getenv("TRACK_LIMIT", 0)) or None
+
+SPOTIFY_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+def hex_to_base62(hex_str: str) -> str:
+    n = int(hex_str, 16)
+    result = []
+    while n:
+        result.append(SPOTIFY_ALPHABET[n % 62])
+        n //= 62
+    return "".join(reversed(result)).zfill(22)
+
+def read_varint_mmap(mm, pos: int) -> tuple[int, int]:
+    result, shift = 0, 0
+    while True:
+        byte = mm[pos]
+        pos += 1
+        result |= (byte & 0x7F) << shift
+        if not (byte & 0x80):
+            return result, pos
+        shift += 7
 
 
 class PlaylistCorpus:
     """
-    Iterates playlist for playlist
+    Iterates playlists.bin sequentially, yields list of hex track IDs per playlist
     """
     def __iter__(self):
-        for filename in sorted(os.listdir(CACHE_PATH)):
-            if not filename.endswith(".json"):
-                continue
-            with open(os.path.join(CACHE_PATH, filename)) as f:
-                data = json.load(f)
-            for playlist in data["playlists"]:
-                yield [track["track_uri"][14:] for track in playlist["tracks"]]
+        count = 0
+        with open(PLAYLISTS_BIN, "rb") as f:
+            with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+                pos = 0
+                while pos + 16 <= len(mm):
+                    pos += 16  # skip
+                    track_count, pos = read_varint_mmap(mm, pos)
+                    raw = np.frombuffer(mm[pos:pos + track_count * 16], dtype=np.uint8).reshape(-1, 16)
+                    track_ids = [bytes(row).hex() for row in raw]
+                    pos += track_count * 16
+                    count += 1
+                    yield track_ids
+                    if PLAYLIST_LIMIT and count >= PLAYLIST_LIMIT:
+                        break
 
-def train_embedding_model(generator: PlaylistCorpus, save_model = True):
+
+def train_embedding_model(corpus: PlaylistCorpus, save_model=True):
     """
     Train Embedding model iterative
     """
     print("Train Embedding Model:")
     model = Word2Vec(
-        sentences=generator,
+        sentences=corpus,
         vector_size=40,
         window=5,
         min_count=1,
-        workers=4
+        workers=12
     )
     print("Training finished")
 
@@ -71,15 +100,16 @@ def train_embedding_model(generator: PlaylistCorpus, save_model = True):
 
     return model
 
+
 def compute_umap(model):
     """
     Compute UMAP 2D coordinates for all track vectors.
     Fits on a sample, projects remaining tracks via transform().
     """
-    words = list(model.wv.index_to_key)
+    words   = list(model.wv.index_to_key)
     vectors = np.array([model.wv[word] for word in words])
 
-    reducer = umap.UMAP(n_components=2, metric="cosine", random_state=42, low_memory=True)
+    reducer = umap.UMAP(n_components=2, metric="cosine", low_memory=True)
 
     if len(words) > UMAP_SAMPLE_SIZE:
         sample_idx = np.random.choice(len(words), UMAP_SAMPLE_SIZE, replace=False)
@@ -96,72 +126,126 @@ def compute_umap(model):
         "y": embedding[:, 1]
     })
 
-def process_file(filename, coords_df, model):
+
+def parse_track_record(mm, pos: int) -> tuple[dict, int]:
     """
-    Process a single JSON slice and return merged DataFrame
+    Parse one record from track_meta.bin, return (fields, new_pos)
     """
-    data = json.load(open(os.path.join(CACHE_PATH, filename)))
-    playlists = pd.DataFrame(data["playlists"])
+    hex_id = mm[pos:pos+16].hex()
+    pos += 16
 
-    songs = pd.concat([pd.DataFrame(song) for song in playlists["tracks"]], ignore_index=True)
+    apple_len, pos = read_varint_mmap(mm, pos)
+    apple_raw = mm[pos:pos+apple_len].decode("ascii") if apple_len > 0 else None
+    pos += apple_len
 
-    popularity = playlists["tracks"].explode().apply(pd.Series)["track_uri"].value_counts().reset_index()
-    popularity.columns = ["track_uri", "popularity"]
+    isrc_raw = mm[pos:pos+12]
+    isrc = isrc_raw.decode("ascii", errors="ignore").strip("\x00") or None
+    pos += 12
 
-    songs = songs.merge(popularity, on="track_uri", how="left")
-    songs = songs.drop_duplicates(subset=["track_uri"])
+    album_hex = mm[pos:pos+16].hex()
+    pos += 16
 
-    songs["track_uri"] = songs["track_uri"].str.replace("spotify:track:", "")
-    songs["artist_uri"] = songs["artist_uri"].str.replace("spotify:artist:", "")
-    songs["album_uri"] = songs["album_uri"].str.replace("spotify:album:", "")
+    name_len, pos = read_varint_mmap(mm, pos)
+    track_name = mm[pos:pos+name_len].decode("utf-8")
+    pos += name_len
 
-    songs["embedding"] = [model.wv[uri].tolist() for uri in songs["track_uri"]]
-    songs = songs.merge(coords_df, on="track_uri", how="left")
+    album_len, pos = read_varint_mmap(mm, pos)
+    album_name = mm[pos:pos+album_len].decode("utf-8")
+    pos += album_len
 
-    return songs
-
-
-def save_to_db(db, songs):
-    """
-    Save songs DataFrame to DB
-    """
-    for _, song in songs.iterrows():
-        insert_track(db, TrackInsert(
-            track_uri=song["track_uri"],
-            track_name=song["track_name"],
-            artist_name=song["artist_name"],
-            artist_uri=song["artist_uri"],
-            album_uri=song["album_uri"],
-            popularity=song["popularity"],
-            x_coord=song["x"],
-            y_coord=song["y"],
-            embedding=song["embedding"]
+    artist_count, pos = read_varint_mmap(mm, pos)
+    artists = []
+    for _ in range(artist_count):
+        artist_hex = mm[pos:pos+16].hex()
+        pos += 16
+        artist_name_len, pos = read_varint_mmap(mm, pos)
+        artist_name = mm[pos:pos+artist_name_len].decode("utf-8")
+        pos += artist_name_len
+        artists.append(ArtistBase(
+            artist_uri=hex_to_base62(artist_hex),
+            artist_name=artist_name
         ))
+
+    popularity, pos = read_varint_mmap(mm, pos)
+
+    artwork_len, pos = read_varint_mmap(mm, pos)
+    artwork_hash = mm[pos:pos+artwork_len].decode("ascii") if artwork_len > 0 else None
+    pos += artwork_len
+
+    return {
+        "hex_id":       hex_id,
+        "apple_int":    int(apple_raw) if apple_raw else None,
+        "isrc":         isrc,
+        "album_hex":    album_hex,
+        "track_name":   track_name,
+        "album_name":   album_name,
+        "artists":      artists,
+        "popularity":   popularity,
+        "artwork_hash": artwork_hash,
+    }, pos
+
+
+def build_track_insert(record: dict, coords_index, model) -> TrackInsert:
+    """
+    Build TrackInsert from parsed record + UMAP coords + embedding
+    """
+    coords = coords_index.loc[record["hex_id"]]
+    return TrackInsert(
+        track_uri=hex_to_base62(record["hex_id"]),
+        track_uri_apple=record["apple_int"],
+        isrc=record["isrc"],
+        track_name=record["track_name"],
+        album=AlbumBase(
+            album_uri=hex_to_base62(record["album_hex"]),
+            album_name=record["album_name"],
+            artwork_hash=record["artwork_hash"],
+        ),
+        popularity=record["popularity"],
+        x_coord=float(coords["x"]),
+        y_coord=float(coords["y"]),
+        embedding=model.wv[record["hex_id"]].tolist(),
+        artists=record["artists"]
+    )
 
 
 def import_dataset(model):
     """
-    Full pipeline: load model, compute UMAP, process files, save to DB
+    Stream track_meta.bin sequentially, insert tracks with embeddings and coords to DB
     """
     if model is None:
         model = Word2Vec.load("embedding.model")
 
-    db = next(get_db())
-
     print("Computing UMAP...")
     coords_df = compute_umap(model)
-    print("UMAP done")
+    coords_index = coords_df.set_index("track_uri")
+    print(f"UMAP done — {len(coords_index)} tracks")
 
-    for filename in sorted(os.listdir(CACHE_PATH)):
-        if not filename.endswith(".json"):
-            continue
-        print(f"Processing {filename}...")
-        songs = process_file(filename, coords_df, model)
-        save_to_db(db, songs)
-        print(f"✓ {filename} ({len(songs)} songs)")
+    db = next(get_db())
+    inserted = 0
 
+    with open(TRACK_META_BIN, "rb") as f:
+        with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+            pos = 0
+            while pos + 16 <= len(mm):
+
+                record, pos = parse_track_record(mm, pos)
+
+                if record["hex_id"] not in coords_index.index:
+                    continue
+
+                insert_track(db, build_track_insert(record, coords_index, model))
+                inserted += 1
+
+                if TRACK_LIMIT and inserted >= TRACK_LIMIT:
+                    break
+
+                if inserted % BATCH_SIZE == 0:
+                    db.commit()
+                    print(f"  {inserted} inserted")
+
+    db.commit()
     db.close()
-    print("✓ All done")
+    print(f"Done — {inserted} tracks inserted")
 
 
 if __name__ == "__main__":
@@ -169,7 +253,10 @@ if __name__ == "__main__":
         print("Pipeline already completed, skipping.")
         sys.exit(0)
 
-    download_dataset()
+    dataset_dir    = DATASET_DIR or download_dataset()
+    PLAYLISTS_BIN  = os.path.join(dataset_dir, "playlists.bin")
+    TRACK_META_BIN = os.path.join(dataset_dir, "track_meta.bin")
+
     model = train_embedding_model(PlaylistCorpus())
     import_dataset(model)
 

@@ -622,7 +622,7 @@ downloads/
 eggs/
 .eggs/
 lib/
-sys-src/catchyname-backend/data
+sys-src/musicspace-backend/data
 lib64/
 parts/
 sdist/

@@ -14,7 +14,7 @@
 \cstechrepAuthorListBib{Shober Akbari and Sebastian Kleber and Jonas Konzack and Mattis Schulte and Christoph P. Neumann}
 
 % Capitalization: https://capitalizemytitle.com/style/Chicago/
-\cstechrepTitleTex{Mapping Music Recommendations: A Web-Based Visualization Approach}
+\cstechrepTitleTex{musicspace: A Web-Based Visualization Approach}
  % IF you need manual linebreaks in the titel, then clone the title without linebreaks for BibTeX:
 \cstechrepTitleBib{{\cstechrepTitleTex}}
 
@@ -49,6 +49,7 @@
 \usepackage{fontawesome} % i.a., \faWarning{}
 \usepackage{relsize}     % i.a., \textsmaller{...}
 \usepackage{lipsum}      % for blindtext
+\usepackage{float}       % placing
 \usepackage{tikz}        % drawings
 \usepackage{pgf-umlsd}   % diagrams
 
@@ -256,9 +257,17 @@ However, their analysis focused on aggregate platform-level effects rather than 
         \end{figure}
 
        % TODO: Add region generation step once implemented
+       
 
 
     \subsubsection{Database Schema}
+        
+        \begin{figure}[h!]
+            \centering
+            \includegraphics[width=0.5\textwidth]{./graphics/SQL_schema.pdf}
+            \caption{SQL Schema}
+            \label{fig:sql_schema}
+        \end{figure}
 
         
 

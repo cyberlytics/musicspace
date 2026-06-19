@@ -1,4 +1,4 @@
-name: Deploy production
+name: Deploy production VPS
 
 on:
   workflow_dispatch:
@@ -38,10 +38,22 @@ jobs:
         run: |
           ssh hetzner-deploy "whoami && hostname"
 
+      - name: Write R2 credentials file
+        run: |
+          cat > sys-src/deploy/r2.env <<EOF
+          R2_BUCKET=${{ secrets.R2_BUCKET }}
+          RCLONE_CONFIG_R2_TYPE=s3
+          RCLONE_CONFIG_R2_PROVIDER=Cloudflare
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID=${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY=${{ secrets.R2_SECRET_ACCESS_KEY }}
+          RCLONE_CONFIG_R2_ENDPOINT=https://${{ secrets.R2_ACCOUNT_ID }}.eu.r2.cloudflarestorage.com
+          EOF
+
       - name: Upload compose files
         run: |
           rsync -az --delete --delete-excluded \
             --include='/compose.prod.yml' \
+            --include='/r2.env' \
             --include='/init/' \
             --include='/init/***' \
             --exclude='*' \
@@ -50,4 +62,4 @@ jobs:
 
       - name: Run deployment
         run: |
-          ssh hetzner-deploy "sudo /usr/local/bin/deploy-music-map"
+          ssh hetzner-deploy "sudo systemd-run --no-block --unit=music-map-deploy /usr/local/bin/deploy-music-map"

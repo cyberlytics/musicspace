@@ -3,6 +3,8 @@ name: Build and publish images
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "sys-src/musicspace-cdn-assets/**"
 
 permissions:
   contents: read
@@ -55,3 +57,13 @@ jobs:
           tags: |
             ghcr.io/${{ env.IMAGE_OWNER }}/music-map-frontend:latest
             ghcr.io/${{ env.IMAGE_OWNER }}/music-map-frontend:${{ github.sha }}
+
+      - name: Build and push frontend-pipeline
+        uses: docker/build-push-action@v7
+        with:
+          context: ./sys-src/musicspace-frontend/pipeline
+          file: ./sys-src/musicspace-frontend/pipeline/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ env.IMAGE_OWNER }}/music-map-frontend-pipeline:latest
+            ghcr.io/${{ env.IMAGE_OWNER }}/music-map-frontend-pipeline:${{ github.sha }}

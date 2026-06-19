@@ -8,6 +8,8 @@ WORKDIR /app
 
 ADD . /app
 
-RUN uv sync --package pipeline
+RUN uv sync --package pipeline --no-dev
 
-CMD ["uv", "run", "python", "pipeline/main.py"]
+RUN chmod +x /app/pipeline/entrypoint.sh
+
+CMD ["/app/pipeline/entrypoint.sh"]
