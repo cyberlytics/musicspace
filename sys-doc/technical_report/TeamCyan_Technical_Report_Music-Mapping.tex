@@ -52,6 +52,7 @@
 \usepackage{float}       % placing
 \usepackage{tikz}        % drawings
 \usepackage{pgf-umlsd}   % diagrams
+\usepackage{subcaption}  % caption
 
 % For the types of users diagram (like an organigram / org chart)
 \usepackage[edges]{forest} % = pgf/TikZ-based package for drawing trees
@@ -146,20 +147,23 @@ However, their analysis focused on aggregate platform-level effects rather than 
 \subsection{Application Tier}
 
     We decided to use Python for the backend because of its great data science ecosystem and easy-to-use FastAPI framework. 
-    It consists of three main parts: the RestAPI endpoints, the data processing pipeline, 
+    It consists of three main parts: the RestAPI endpoints, the data processing pipelines, 
     and a PostgreSQL database with the pgvector extension for persistent storage, full-text search, and vector similarity search.
 
     \begin{figure}[h]
     \centering
     \begin{tikzpicture}
         \tikzstyle{layer} = [rectangle, draw, minimum width=7cm, minimum height=1.2cm, align=center]
+        \tikzstyle{pipe}  = [rectangle, draw, minimum width=3.2cm, minimum height=1.2cm, align=center]
 
-        \node[layer, fill=blue!10]  (api)      at (0, 0)    {\textbf{REST API} \\ \small FastAPI Endpoints};
-        \node[layer, fill=gray!10]  (db)       at (0, -1.6) {\textbf{PostgreSQL + pgvector} \\ \small Persistent Storage};
-        \node[layer, fill=green!10] (pipeline) at (0, -3.2) {\textbf{Data Processing Pipeline} \\ \small Processing Logic};
-        
-        \draw[->] (api) -- (db);
-        \draw[<-] (db) -- (pipeline);
+        \node[layer, fill=blue!10]  (api)      at (0,    0)   {\textbf{REST API} \\ \small FastAPI Endpoints};
+        \node[layer, fill=gray!10]  (db)        at (0,   -1.6) {\textbf{PostgreSQL + pgvector} \\ \small Persistent Storage};
+        \node[pipe,  fill=green!10] (trackpipe) at (-1.9,-3.2) {\textbf{Track Pipeline} \\ \small Word2Vec + UMAP};
+        \node[pipe,  fill=green!10] (regpipe)   at ( 1.9,-3.2) {\textbf{Regions Pipeline} \\ \small HDBSCAN + Labeling};
+
+        \draw[->] (api)      -- (db);
+        \draw[->] (trackpipe) -- (db);
+        \draw[->] (regpipe)   -- (db);
     \end{tikzpicture}
     \caption{Application Tier Architecture}
     \label{fig:backend}
@@ -175,17 +179,20 @@ However, their analysis focused on aggregate platform-level effects rather than 
         data from being inserted into or read from the database. The whole REST API 
         implementation runs in a dedicated docker container using the python:3.12-slim-trixie 
         image for a slim and lightweight setup.
+
         \begin{table}[!ht]
         \centering
+        \resizebox{\columnwidth}{!}{%
             \begin{tabular}{|l|l|l|}
             \hline
                 \textbf{Method} & \textbf{Path} & \textbf{Description} \\ \hline
-                POST & /insert\_song/ & Insert a new song into the database \\ \hline
-                GET & /api/search & Search for songs by query \\ \hline
-                GET & /api/titles/\{x\}/\{y\} & Retrieve 2D track coordinates \\ \hline
-                GET & /api/neighbors/\{id\} & Get similar tracks for a given song \\ \hline
+                GET & /search & Fulltext search for tracks and artists \\ \hline
+                GET & /titles/\{x\}/\{y\} & Get tracks within a bounding box \\ \hline
+                GET & /neighbors/\{id\} & Get similar tracks via embedding similarity \\ \hline
+                GET & /artists/\{track\_uri\} & Get all artists for a given track \\ \hline
                 GET & /health & Health check for the container \\ \hline
             \end{tabular}
+        }%
         \end{table}
 
 
@@ -216,52 +223,134 @@ However, their analysis focused on aggregate platform-level effects rather than 
     
         \newpage
 
-    \subsubsection{Data Processing Pipeline}
+    \subsubsection{Data Processing Pipelines}
 
-        The Data Processing Pipeline is written entirely in Python, using libraries such as pandas, Gensim and UMAP. It is designed to run once during 
-        initial deployment to download the dataset, generate embeddings, and identify regions.
+        The data processing consists of two sequential pipelines, both written in Python and
+        designed to run once during initial deployment.
+        The \textbf{Track Pipeline} downloads the dataset, generates embeddings, and stores tracks
+        with their 2D coordinates in the database.
+        The \textbf{Regions Pipeline} then reads those coordinates from the database, identifies
+        musical regions via clustering, and writes the results back.
+        Both pipelines run in the same docker container using the python:3.12-slim-trixie image as 
+        well as a done-flag mechanism so that a restart does not trigger redundant recomputation.
 
-        Kaggle is used to conveniently manage dataset uploads and downloads. We initially used the publicly available Million Playlist Dataset 
+        Kaggle is used to conveniently manage dataset uploads and downloads. We initially used the publicly available Million Playlist Dataset
         \cite{spotify_million} and later switched to a privately uploaded version. The dataset is pulled automatically on first deployment.
 
-        After downloading, the dataset is read with pandas, preprocessed, and used to train Gensim's Word2Vec embedding model sequentially 
-        over the playlist data.
+        In the following we are only explaining the approach with our private dataset.
+
+        \paragraph{Track Pipeline.}
+        After downloading, the dataset is read with a self-written binary parser. To keep memory usage independent of dataset size, the parser uses a memory-mapped file instead of loading the entire
+        file into RAM.
+        The parsed data is then directly preprocessed and used to train Gensim's Word2Vec embedding model sequentially over the playlist data.
 
         A subset of these embeddings is then used to train the UMAP dimensionality reducer. The trained model is applied to all embedded vectors to obtain
-        2D coordinates for each track, which are subsequently stored and served as the basis for the music map.
-        
-     
+        2D coordinates for each track, which are subsequently stored in the database and served as the basis for the music map.
+
+        \paragraph{Regions Pipeline.}
+
         \begin{figure}[h]
         \centering
-        \scalebox{0.8}{%
-        \usetikzlibrary{arrows.meta, positioning}
+        \usetikzlibrary{arrows.meta}
+        \scalebox{0.72}{%
         \begin{tikzpicture}[
-            node distance=0.2cm and 0.1cm,
-            box/.style={rectangle, draw, rounded corners=3pt, minimum width=2.2cm, minimum height=0.9cm, align=center, font=\small},
+            box/.style={rectangle, draw, rounded corners=3pt, minimum width=2.3cm, minimum height=0.9cm, align=center, font=\small},
+            dbox/.style={rectangle, draw, rounded corners=3pt, minimum width=2.0cm, align=center, font=\small, fill=gray!20},
             arr/.style={-{Stealth}, thick}]
-            \node[box, fill=white]  (dl)     {Kaggle\\Download};
-            \node[box, fill=white, right=of dl]  (pre)    {pandas\\Preprocessing};
-            \node[box, fill=white,  right=of pre] (w2v)    {Word2Vec\\Training};
-            \node[box, fill=white,   right=of w2v] (umap)   {UMAP\\Reduction};
-            \node[box, fill=white,   right=of umap](store)  {Store\\2D Coords};
 
-            \draw[arr] (dl)    -- (pre);
-            \draw[arr] (pre)   -- (w2v);
-            \draw[arr] (w2v)   -- (umap);
-            \draw[arr] (umap)  -- (store);
+            % Track Pipeline (left column, absolute coords)
+            \node[box, fill=green!10] (dl)    at (0,  0.0) {Kaggle\\Download};
+            \node[box, fill=green!10] (pre)   at (0, -1.3) {Binary\\Parsing};
+            \node[box, fill=green!10] (w2v)   at (0, -2.6) {Word2Vec\\Training};
+            \node[box, fill=green!10] (umap)  at (0, -3.9) {UMAP\\Reduction};
+            \node[box, fill=green!10] (store) at (0, -5.2) {Store\\Tracks};
+
+            \draw[arr] (dl)   -- (pre);
+            \draw[arr] (pre)  -- (w2v);
+            \draw[arr] (w2v)  -- (umap);
+            \draw[arr] (umap) -- (store);
+
+            % DB (middle column, tall box spanning all rows)
+            \node[dbox, minimum height=6.0cm] (db) at (3.5, -2.6) {PostgreSQL\\[0.4em]+ pgvector};
+
+            % Regions Pipeline (right column)
+            \node[box, fill=blue!10] (load)    at (7, -1.3) {Load\\Tracks};
+            \node[box, fill=blue!10] (hdb)     at (7, -2.6) {HDBSCAN\\Clustering};
+            \node[box, fill=blue!10] (label)   at (7, -3.9) {Cluster\\Labeling};
+            \node[box, fill=blue!10] (regions) at (7, -5.2) {Store\\Regions};
+
+            \draw[arr] (load)   -- (hdb);
+            \draw[arr] (hdb)    -- (label);
+            \draw[arr] (label)  -- (regions);
+
+            % Cross-pipeline arrows (horizontal, no crossings)
+            \draw[arr] (store.east)              -- (db.west  |- store.east);
+            \draw[arr] (db.east |- load.west)    -- (load.west);
+            \draw[arr] (regions.west)            -- (db.east  |- regions.west);
+
+            % Column labels
+            \node[font=\small\bfseries] at (0,    0.8) {Track Pipeline};
+            \node[font=\small\bfseries] at (3.5,  0.8) {Database};
+            \node[font=\small\bfseries] at (7,    0.8) {Regions Pipeline};
 
         \end{tikzpicture}
         }%
-        \caption{Data Processing Pipeline}
+        \caption{Data Processing Pipelines}
         \label{fig:pipeline}
         \end{figure}
 
-       % TODO: Add region generation step once implemented
+        After the track pipeline completes, the regions pipeline processes the computed 2D coordinates
+        to identify and label musical regions on the map.
+        It loads all track coordinates from the database and applies HDBSCAN~\cite{campello2013density},
+        a density-based clustering algorithm that does not require specifying the number of clusters in advance.
+        Points that HDBSCAN handles as noise points are reassigned to their nearest cluster via k-nearest-neighbor
+        classification, ensuring full map coverage.
+
+        Cluster labels are derived from playlist names using a TF-IDF-inspired scoring approach:
+        words are extracted from playlist titles, filtered against a stopword list, and scored by
+        their frequency within a cluster relative to their frequency across all clusters.
+        This surfaces the vocabulary listeners themselves use to describe musical taste.
+        For each region, a centroid and a median popularity score are computed and stored in the database.
+
+        The algorithm scales with the amount of available data: with more tracks and playlists, cluster 
+        boundaries become more distinct and region labels more reliable, as illustrated in Figures~\ref{fig:regions_small} and~\ref{fig:regions_full}.
+
+        \begin{figure}[h]
+            \centering
+            \begin{subfigure}[b]{0.48\columnwidth}
+                \includegraphics[width=\textwidth]{./graphics/cluster1t.png}
+                \caption{one thousand songs}
+                \label{fig:regions_small}
+            \end{subfigure}
+            \hfill
+            \begin{subfigure}[b]{0.48\columnwidth}
+                \includegraphics[width=\textwidth]{./graphics/cluster1mio.png}
+                \caption{1 million songs}
+                \label{fig:regions_full}
+            \end{subfigure}
+            \caption{Region clustering with one thousand songs (left) vs.\ 1 million (right).}
+        \end{figure}
+
        
 
 
     \subsubsection{Database Schema}
-        
+
+        As database PostgreSQL with the pgvector extension is used, which adds native
+        support for high-dimensional vector types and approximate nearest-neighbor search.
+        For that we use the pgvector:pg17 docker image.
+        The schema is normalized to Third Normal Form (3NF): albums, artists, tracks and regions are stored
+        in separate tables linked by foreign keys.
+
+        ISRC-based deduplication is handled via a \texttt{track\_aliases} table: if two Spotify URIs
+        share the same ISRC recording identifier, only the first-seen track is stored as the canonical
+        entry and duplicates are stored as aliases pointing to it.
+
+        Full-text search is supported via GIN indices over track and artist names using
+        PostgreSQL's built-in \texttt{tsvector}.
+        Vector similarity search for the \texttt{/neighbors} endpoint uses an HNSW index
+        ($m{=}16$, $\mathit{ef\_construction}{=}64$) with cosine distance, provided by pgvector.
+
         \begin{figure}[h!]
             \centering
             \includegraphics[width=0.5\textwidth]{./graphics/SQL_schema.pdf}
