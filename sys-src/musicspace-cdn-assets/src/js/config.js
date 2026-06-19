@@ -13,8 +13,8 @@ export const MIN_ZOOM = 0.2;
 export const PREFETCH = 1.5;
 
 export const SPREAD_PER_LEVEL = 3;
-export const DETAIL = 1;
+export const DETAIL = 2;
 
-export const TILE_CACHE = 200;
+export const TILE_CACHE = 100;
 
 export const SERVICE_KEY = "musicspace_service";
