@@ -37,7 +37,8 @@ CREATE TABLE artists (
 CREATE TABLE track_artists (
     track_uri  text REFERENCES tracks(track_uri),
     artist_uri text REFERENCES artists(artist_uri),
-    PRIMARY KEY (track_uri, artist_uri)
+    position   SMALLINT NOT NULL,
+    PRIMARY KEY (track_uri, position)
 );
 
 CREATE TABLE regions (

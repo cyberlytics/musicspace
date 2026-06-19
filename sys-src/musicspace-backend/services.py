@@ -123,10 +123,10 @@ def insert_track(db: Session, track: TrackInsert):
             ON CONFLICT (artist_uri) DO NOTHING
         """), artist.model_dump())
         db.execute(text("""
-            INSERT INTO track_artists (track_uri, artist_uri)
-            VALUES (:track_uri, :artist_uri)
+            INSERT INTO track_artists (track_uri, artist_uri, position)
+            VALUES (:track_uri, :artist_uri, :position)
             ON CONFLICT DO NOTHING
-        """), {"track_uri": track.track_uri, "artist_uri": artist.artist_uri})
+        """), {"track_uri": track.track_uri, "artist_uri": artist.artist_uri, "position": position})
 
 
 def get_artists_by_track(db: Session, track_uri: str) -> list:
@@ -136,6 +136,7 @@ def get_artists_by_track(db: Session, track_uri: str) -> list:
             FROM artists a
             JOIN track_artists ta ON a.artist_uri = ta.artist_uri
             WHERE ta.track_uri = :track_uri
+            ORDER BY ta.position
         """),
         {"track_uri": track_uri}
     )

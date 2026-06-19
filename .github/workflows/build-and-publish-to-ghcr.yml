@@ -3,6 +3,8 @@ name: Build and publish images
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "sys-src/musicspace-cdn-assets/**"
 
 permissions:
   contents: read
