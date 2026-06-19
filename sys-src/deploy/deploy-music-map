@@ -4,7 +4,7 @@ set -euo pipefail
 APP_DIR="/opt/music-map"
 UPLOAD_DIR="/home/deploy/music-map-upload"
 
-COMPOSE=(docker compose --env-file .env -f compose.prod.yml)
+COMPOSE=(docker compose -p music-map --env-file .env --env-file r2.env -f compose.prod.yml)
 
 if [ ! -f "$UPLOAD_DIR/compose.prod.yml" ]; then
   echo "Missing $UPLOAD_DIR/compose.prod.yml"
@@ -13,6 +13,11 @@ fi
 
 if [ ! -d "$UPLOAD_DIR/init" ]; then
   echo "Missing $UPLOAD_DIR/init"
+  exit 1
+fi
+
+if [ ! -f "$UPLOAD_DIR/r2.env" ]; then
+  echo "Missing $UPLOAD_DIR/r2.env"
   exit 1
 fi
 
