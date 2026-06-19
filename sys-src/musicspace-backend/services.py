@@ -90,20 +90,23 @@ def fulltext_search(db: Session, query: str):
                 SELECT t.x_coord, t.y_coord, t.tile_depth, t.popularity,
                     ts_rank(to_tsvector('simple', coalesce(t.track_name, '')), plainto_tsquery('simple', :query)) AS rank
                 FROM tracks t
-                WHERE to_tsvector('simple', coalesce(t.track_name, '')) @@ plainto_tsquery('simple', :query)
+                WHERE t.tile_depth != -1
+                  AND to_tsvector('simple', coalesce(t.track_name, '')) @@ plainto_tsquery('simple', :query)
                 UNION
                 SELECT t.x_coord, t.y_coord, t.tile_depth, t.popularity,
                     ts_rank(to_tsvector('simple', coalesce(a.artist_name, '')), plainto_tsquery('simple', :query)) AS rank
                 FROM tracks t
                 JOIN track_artists ta ON t.track_uri = ta.track_uri
                 JOIN artists a ON ta.artist_uri = a.artist_uri
-                WHERE to_tsvector('simple', coalesce(a.artist_name, '')) @@ plainto_tsquery('simple', :query)
+                WHERE t.tile_depth != -1
+                  AND to_tsvector('simple', coalesce(a.artist_name, '')) @@ plainto_tsquery('simple', :query)
                 UNION
                 SELECT t.x_coord, t.y_coord, t.tile_depth, t.popularity,
                     ts_rank(to_tsvector('simple', coalesce(al.album_name, '')), plainto_tsquery('simple', :query)) AS rank
                 FROM tracks t
                 JOIN albums al ON t.album_uri = al.album_uri
-                WHERE to_tsvector('simple', coalesce(al.album_name, '')) @@ plainto_tsquery('simple', :query)
+                WHERE t.tile_depth != -1
+                  AND to_tsvector('simple', coalesce(al.album_name, '')) @@ plainto_tsquery('simple', :query)
             ) matches
             ORDER BY rank DESC, popularity DESC
             LIMIT 1
@@ -123,7 +126,8 @@ def get_tracks_by_coords(db: Session, x: float, y: float, size: float, min_pop: 
             SELECT t.track_uri, t.track_uri_apple, t.track_name, t.album_uri,
                    al.album_name, al.artwork_hash, t.popularity, t.x_coord, t.y_coord
             FROM tracks t LEFT JOIN albums al ON t.album_uri = al.album_uri
-            WHERE t.x_coord >= :x AND t.x_coord <= :x_max
+            WHERE t.tile_depth != -1
+              AND t.x_coord >= :x AND t.x_coord <= :x_max
               AND t.y_coord >= :y AND t.y_coord <= :y_max
               AND t.popularity >= :min_pop AND t.popularity <= :max_pop
         """),
@@ -152,7 +156,7 @@ def find_similar_tracks(db: Session, track_uri: str, limit: int = 10):
             SELECT t.track_uri, t.track_uri_apple, t.track_name, t.album_uri,
                    al.album_name, al.artwork_hash, t.popularity, t.x_coord, t.y_coord, t.tile_depth
             FROM tracks t LEFT JOIN albums al ON t.album_uri = al.album_uri
-            WHERE t.track_uri != :uri
+            WHERE t.track_uri != :uri AND t.tile_depth != -1
             ORDER BY t.embedding <=> CAST(:vec AS vector)
             LIMIT :limit
         """),
