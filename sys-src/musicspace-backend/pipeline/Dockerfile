@@ -8,7 +8,7 @@ WORKDIR /app
 
 ADD . /app
 
-RUN uv sync --package pipeline
+RUN uv sync --package pipeline --no-dev
 
 RUN chmod +x /app/pipeline/entrypoint.sh
 
