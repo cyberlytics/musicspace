@@ -9,7 +9,7 @@ from covers import cover_path
 
 CELL = 128
 ATLAS = 24
-TILE_CAP = 2000
+TILE_CAP = 512
 QUALITY = 82
 BG = (0, 0, 0)
 
