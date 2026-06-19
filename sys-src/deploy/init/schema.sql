@@ -17,7 +17,7 @@ CREATE TABLE tracks (
     popularity      SMALLINT,
     x_coord         REAL,
     y_coord         REAL,
-    tile_depth      SMALLINT NOT NULL DEFAULT 0,
+    tile_depth      SMALLINT NOT NULL DEFAULT -1,
     embedding       vector(40),
     PRIMARY KEY (isrc, track_uri),
     UNIQUE (track_uri),
