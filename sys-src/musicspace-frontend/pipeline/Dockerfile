@@ -13,7 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
     && apt-get purge -y --auto-remove unzip \
     && rm -rf /var/lib/apt/lists/*
 
-RUN uv sync
+RUN uv sync --no-dev
 
 RUN chmod +x /app/entrypoint.sh
 
