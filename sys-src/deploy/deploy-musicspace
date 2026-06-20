@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_DIR="/opt/music-map"
-UPLOAD_DIR="/home/deploy/music-map-upload"
+APP_DIR="/opt/musicspace"
+UPLOAD_DIR="/home/deploy/musicspace-upload"
 
-COMPOSE=(docker compose -p music-map --env-file .env --env-file r2.env -f compose.prod.yml)
+COMPOSE=(docker compose -p musicspace --env-file .env --env-file r2.env -f compose.prod.yml)
+
+cleanup() {
+  rm -f "$UPLOAD_DIR/r2.env"
+}
+trap cleanup EXIT
 
 if [ ! -f "$UPLOAD_DIR/compose.prod.yml" ]; then
   echo "Missing $UPLOAD_DIR/compose.prod.yml"
