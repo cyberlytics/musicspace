@@ -57,6 +57,7 @@
 % For the types of users diagram (like an organigram / org chart)
 \usepackage[edges]{forest} % = pgf/TikZ-based package for drawing trees
 \usetikzlibrary{fit}
+\usetikzlibrary{arrows.meta,positioning}
 
 % ======================================================================
 
@@ -83,15 +84,15 @@
 \maketitle
 
 \begin{abstract}
-Music streaming platforms like Spotify rely on complex recommendation algorithms that operate in high-dimensional embedding spaces, often creating a ``black box'' effect where users cannot understand how and why certain songs are suggested.
-This paper presents a web-based cloud application designed to visualize these abstract music embedding spaces, making recommendation mechanisms more transparent and interpretable.
-Songs are mapped as points in a two-dimensional visual space derived from publicly available playlists, where spatial proximity reflects musical similarity and visual depth reflects popularity.
-Region labels are derived from playlist names, surfacing the vocabulary listeners themselves use to describe music, and a unified search interface accepts artist names, song titles, and descriptive phrases alike.
-The platform transforms algorithmic recommendation into an interactive, exploratory experience, allowing users to understand and navigate their musical landscape from a different point of view.
+    Music streaming platforms like Spotify rely on complex recommendation algorithms that operate in high-dimensional embedding spaces, often creating a ``black box'' effect where users cannot understand how and why certain songs are suggested.
+    This paper presents a web-based cloud application designed to visualize these abstract music embedding spaces, making recommendation mechanisms more transparent and interpretable.
+    Songs are mapped as points in a two-dimensional visual space derived from publicly available playlists, where spatial proximity reflects musical similarity and visual depth reflects popularity.
+    Region labels are derived from playlist names, surfacing the vocabulary listeners themselves use to describe music, and a unified search interface accepts artist names, song titles, and descriptive phrases alike.
+    The platform transforms algorithmic recommendation into an interactive, exploratory experience, allowing users to understand and navigate their musical landscape from a different point of view.
 \end{abstract}
 
 \begin{IEEEkeywords}
-music recommendation systems, embedding visualization, algorithmic transparency, interactive data exploration, cloud-based application
+    music recommendation systems, embedding visualization, algorithmic transparency, interactive data exploration, cloud-based application
 \end{IEEEkeywords}
 
 
@@ -141,16 +142,30 @@ However, their analysis focused on aggregate platform-level effects rather than 
 \section{Architecture}
 
 \subsection{Overall}
+The system follows the classic three-tier separation, augmented by a set of offline batch pipelines: a static application that renders the map in-browser using WebGL, streaming the precomputed map tiles and album-cover atlases, as the \emph{presentation tier}; a FastAPI service that answers queries that require live computation—full-text search and embedding-similarity lookup—as the \emph{application tier}; and lastly, the \emph{data tier}, a PostgreSQL database extended with pgvector, providing both full-text and vector indices.
+
+In addition, three pipelines run at deployment, making all compute-heavy parts a run-once job: the \emph{track pipeline}, which learns the embedding and projects it to two dimensions; the \emph{regions pipeline}, which clusters and labels the resulting map; and the \emph{tiling pipeline}, which turns the computed coordinates into immutable static tiles.
 
 \subsection{Presentation Tier}
+\label{sec:presentation}
+
+TODO: A three.js application ... @Shober
+
+\subsubsection{Tiling and Spatial Indexing}
+
+\subsubsection{Cover Atlases and Hilbert Ordering}
+
+\subsubsection{Client-Side Streaming and Rendering}
+
+\subsubsection{Interaction}
 
 \subsection{Application Tier}
 
-    We decided to use Python for the backend because of its great data science ecosystem and easy-to-use FastAPI framework. 
-    It consists of three main parts: the RestAPI endpoints, the data processing pipelines, 
-    and a PostgreSQL database with the pgvector extension for persistent storage, full-text search, and vector similarity search.
+We decided to use Python for the backend because of its great data science ecosystem and easy-to-use FastAPI framework.
+It consists of three main parts: the RestAPI endpoints, the data processing pipelines,
+and a PostgreSQL database with the pgvector extension for persistent storage, full-text search, and vector similarity search.
 
-    \begin{figure}[h]
+\begin{figure}[h]
     \centering
     \begin{tikzpicture}
         \tikzstyle{layer} = [rectangle, draw, minimum width=7cm, minimum height=1.2cm, align=center]
@@ -167,44 +182,44 @@ However, their analysis focused on aggregate platform-level effects rather than 
     \end{tikzpicture}
     \caption{Application Tier Architecture}
     \label{fig:backend}
-    \end{figure}
+\end{figure}
 
-    \subsubsection{REST API}
+\subsubsection{REST API}
 
-        The REST API is implemented using FastAPI, which provides a modern, 
-        high-performance interface for handling HTTP requests. It exposes several 
-        endpoints that interact with the database through SQLAlchemy, which manages 
-        database sessions and transactions. Additionally, Pydantic is used for data 
-        validation and serialization, ensuring type safety and preventing malformed 
-        data from being inserted into or read from the database. The whole REST API 
-        implementation runs in a dedicated docker container using the python:3.12-slim-trixie 
-        image for a slim and lightweight setup.
+The REST API is implemented using FastAPI, which provides a modern,
+high-performance interface for handling HTTP requests. It exposes several
+endpoints that interact with the database through SQLAlchemy, which manages
+database sessions and transactions. Additionally, Pydantic is used for data
+validation and serialization, ensuring type safety and preventing malformed
+data from being inserted into or read from the database. The whole REST API
+implementation runs in a dedicated docker container using the python:3.12-slim-trixie
+image for a slim and lightweight setup.
 
-        \begin{table}[!ht]
-        \centering
-        \resizebox{\columnwidth}{!}{%
-            \begin{tabular}{|l|l|l|}
+\begin{table}[!ht]
+    \centering
+    \resizebox{\columnwidth}{!}{%
+        \begin{tabular}{|l|l|l|}
             \hline
-                \textbf{Method} & \textbf{Path} & \textbf{Description} \\ \hline
-                GET & /search & Fulltext search for tracks and artists \\ \hline
-                GET & /titles/\{x\}/\{y\} & Get tracks within a bounding box \\ \hline
-                GET & /neighbors/\{id\} & Get similar tracks via embedding similarity \\ \hline
-                GET & /artists/\{track\_uri\} & Get all artists for a given track \\ \hline
-                GET & /health & Health check for the container \\ \hline
-            \end{tabular}
-        }%
-        \end{table}
+            \textbf{Method} & \textbf{Path}           & \textbf{Description}                        \\ \hline
+            GET             & /search                 & Fulltext search for tracks and artists      \\ \hline
+            GET             & /titles/\{x\}/\{y\}     & Get tracks within a bounding box            \\ \hline
+            GET             & /neighbors/\{id\}       & Get similar tracks via embedding similarity \\ \hline
+            GET             & /artists/\{track\_uri\} & Get all artists for a given track           \\ \hline
+            GET             & /health                 & Health check for the container              \\ \hline
+        \end{tabular}
+    }%
+\end{table}
 
 
-        \begin{figure}[h]
-        \centering
-        \scalebox{0.7}{%
+\begin{figure}[h]
+    \centering
+    \scalebox{0.7}{%
         \begin{sequencediagram}
 
             \newthread{client}{\large Client}
-            \newinst[1.0]{api}{\large FastAPI}  
-            \newinst[1.0]{val}{\large Pydantic}    
-            \newinst[0.1]{db}{\large SQLAlchemy}   
+            \newinst[1.0]{api}{\large FastAPI}
+            \newinst[1.0]{val}{\large Pydantic}
+            \newinst[0.1]{db}{\large SQLAlchemy}
             \newinst[0.1]{pg}{\large PostgreSQL}
 
             \begin{call}{client}{HTTP Request}{api}{HTTP Response}
@@ -216,47 +231,47 @@ However, their analysis focused on aggregate platform-level effects rather than 
                 \end{call}
             \end{call}
         \end{sequencediagram}
-        }%
-        \caption{REST API Request Flow}
-        \label{fig:sequence}
-        \end{figure}
-    
-        \newpage
+    }%
+    \caption{REST API Request Flow}
+    \label{fig:sequence}
+\end{figure}
 
-    \subsubsection{Data Processing Pipelines}
+\newpage
 
-        The data processing consists of two sequential pipelines, both written in Python and
-        designed to run once during initial deployment.
-        The \textbf{Track Pipeline} downloads the dataset, generates embeddings, and stores tracks
-        with their 2D coordinates in the database.
-        The \textbf{Regions Pipeline} then reads those coordinates from the database, identifies
-        musical regions via clustering, and writes the results back.
-        Both pipelines run in the same docker container using the python:3.12-slim-trixie image as 
-        well as a done-flag mechanism so that a restart does not trigger redundant recomputation.
+\subsubsection{Data Processing Pipelines}
 
-        Kaggle is used to conveniently manage dataset uploads and downloads. We initially used the publicly available Million Playlist Dataset
-        \cite{spotify_million} and later switched to a privately uploaded version. The dataset is pulled automatically on first deployment.
+The data processing consists of two sequential pipelines, both written in Python and
+designed to run once during initial deployment.
+The \textbf{Track Pipeline} downloads the dataset, generates embeddings, and stores tracks
+with their 2D coordinates in the database.
+The \textbf{Regions Pipeline} then reads those coordinates from the database, identifies
+musical regions via clustering, and writes the results back.
+Both pipelines run in the same docker container using the python:3.12-slim-trixie image as
+well as a done-flag mechanism so that a restart does not trigger redundant recomputation.
 
-        In the following we are only explaining the approach with our private dataset.
+Kaggle is used to conveniently manage dataset uploads and downloads. We initially used the publicly available Million Playlist Dataset
+\cite{spotify_million} and later switched to a privately uploaded version. The dataset is pulled automatically on first deployment.
 
-        \paragraph{Track Pipeline.}
-        After downloading, the dataset is read with a self-written binary parser. To keep memory usage independent of dataset size, the parser uses a memory-mapped file instead of loading the entire
-        file into RAM.
-        The parsed data is then directly preprocessed and used to train Gensim's Word2Vec embedding model sequentially over the playlist data.
+In the following we are only explaining the approach with our private dataset.
 
-        A subset of these embeddings is then used to train the UMAP dimensionality reducer. The trained model is applied to all embedded vectors to obtain
-        2D coordinates for each track, which are subsequently stored in the database and served as the basis for the music map.
+\paragraph{Track Pipeline.}
+After downloading, the dataset is read with a self-written binary parser. To keep memory usage independent of dataset size, the parser uses a memory-mapped file instead of loading the entire
+file into RAM.
+The parsed data is then directly preprocessed and used to train Gensim's Word2Vec embedding model sequentially over the playlist data.
 
-        \paragraph{Regions Pipeline.}
+A subset of these embeddings is then used to train the UMAP dimensionality reducer. The trained model is applied to all embedded vectors to obtain
+2D coordinates for each track, which are subsequently stored in the database and served as the basis for the music map.
 
-        \begin{figure}[h]
-        \centering
-        \usetikzlibrary{arrows.meta}
-        \scalebox{0.72}{%
+\paragraph{Regions Pipeline.}
+
+\begin{figure}[h]
+    \centering
+    \usetikzlibrary{arrows.meta}
+    \scalebox{0.72}{%
         \begin{tikzpicture}[
-            box/.style={rectangle, draw, rounded corners=3pt, minimum width=2.3cm, minimum height=0.9cm, align=center, font=\small},
-            dbox/.style={rectangle, draw, rounded corners=3pt, minimum width=2.0cm, align=center, font=\small, fill=gray!20},
-            arr/.style={-{Stealth}, thick}]
+                box/.style={rectangle, draw, rounded corners=3pt, minimum width=2.3cm, minimum height=0.9cm, align=center, font=\small},
+                dbox/.style={rectangle, draw, rounded corners=3pt, minimum width=2.0cm, align=center, font=\small, fill=gray!20},
+                arr/.style={-{Stealth}, thick}]
 
             % Track Pipeline (left column, absolute coords)
             \node[box, fill=green!10] (dl)    at (0,  0.0) {Kaggle\\Download};
@@ -294,74 +309,109 @@ However, their analysis focused on aggregate platform-level effects rather than 
             \node[font=\small\bfseries] at (7,    0.8) {Regions Pipeline};
 
         \end{tikzpicture}
-        }%
-        \caption{Data Processing Pipelines}
-        \label{fig:pipeline}
-        \end{figure}
+    }%
+    \caption{Data Processing Pipelines}
+    \label{fig:pipeline}
+\end{figure}
 
-        After the track pipeline completes, the regions pipeline processes the computed 2D coordinates
-        to identify and label musical regions on the map.
-        It loads all track coordinates from the database and applies HDBSCAN~\cite{campello2013density},
-        a density-based clustering algorithm that does not require specifying the number of clusters in advance.
-        Points that HDBSCAN handles as noise points are reassigned to their nearest cluster via k-nearest-neighbor
-        classification, ensuring full map coverage.
+After the track pipeline completes, the regions pipeline processes the computed 2D coordinates
+to identify and label musical regions on the map.
+It loads all track coordinates from the database and applies HDBSCAN~\cite{campello2013density},
+a density-based clustering algorithm that does not require specifying the number of clusters in advance.
+Points that HDBSCAN handles as noise points are reassigned to their nearest cluster via k-nearest-neighbor
+classification, ensuring full map coverage.
 
-        Cluster labels are derived from playlist names using a TF-IDF-inspired scoring approach:
-        words are extracted from playlist titles, filtered against a stopword list, and scored by
-        their frequency within a cluster relative to their frequency across all clusters.
-        This surfaces the vocabulary listeners themselves use to describe musical taste.
-        For each region, a centroid and a median popularity score are computed and stored in the database.
+Cluster labels are derived from playlist names using a TF-IDF-inspired scoring approach:
+words are extracted from playlist titles, filtered against a stopword list, and scored by
+their frequency within a cluster relative to their frequency across all clusters.
+This surfaces the vocabulary listeners themselves use to describe musical taste.
+For each region, a centroid and a median popularity score are computed and stored in the database.
 
-        The algorithm scales with the amount of available data: with more tracks and playlists, cluster 
-        boundaries become more distinct and region labels more reliable, as illustrated in Figures~\ref{fig:regions_small} and~\ref{fig:regions_full}.
+The algorithm scales with the amount of available data: with more tracks and playlists, cluster
+boundaries become more distinct and region labels more reliable, as illustrated in Figures~\ref{fig:regions_small} and~\ref{fig:regions_full}.
 
-        \begin{figure}[h]
-            \centering
-            \begin{subfigure}[b]{0.48\columnwidth}
-                \includegraphics[width=\textwidth]{./graphics/cluster1t.png}
-                \caption{one thousand songs}
-                \label{fig:regions_small}
-            \end{subfigure}
-            \hfill
-            \begin{subfigure}[b]{0.48\columnwidth}
-                \includegraphics[width=\textwidth]{./graphics/cluster1mio.png}
-                \caption{1 million songs}
-                \label{fig:regions_full}
-            \end{subfigure}
-            \caption{Region clustering with one thousand songs (left) vs.\ 1 million (right).}
-        \end{figure}
-
-       
+\begin{figure}[h]
+    \centering
+    \begin{subfigure}[b]{0.48\columnwidth}
+        \includegraphics[width=\textwidth]{./graphics/cluster1t.png}
+        \caption{one thousand songs}
+        \label{fig:regions_small}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\columnwidth}
+        \includegraphics[width=\textwidth]{./graphics/cluster1mio.png}
+        \caption{1 million songs}
+        \label{fig:regions_full}
+    \end{subfigure}
+    \caption{Region clustering with one thousand songs (left) vs.\ 1 million (right).}
+\end{figure}
 
 
-    \subsubsection{Database Schema}
-
-        As database PostgreSQL with the pgvector extension is used, which adds native
-        support for high-dimensional vector types and approximate nearest-neighbor search.
-        For that we use the pgvector:pg17 docker image.
-        The schema is normalized to Third Normal Form (3NF): albums, artists, tracks and regions are stored
-        in separate tables linked by foreign keys.
-
-        ISRC-based deduplication is handled via a \texttt{track\_aliases} table: if two Spotify URIs
-        share the same ISRC recording identifier, only the first-seen track is stored as the canonical
-        entry and duplicates are stored as aliases pointing to it.
-
-        Full-text search is supported via GIN indices over track and artist names using
-        PostgreSQL's built-in \texttt{tsvector}.
-        Vector similarity search for the \texttt{/neighbors} endpoint uses an HNSW index
-        ($m{=}16$, $\mathit{ef\_construction}{=}64$) with cosine distance, provided by pgvector.
-
-        \begin{figure}[h!]
-            \centering
-            \includegraphics[width=0.5\textwidth]{./graphics/SQL_schema.pdf}
-            \caption{SQL Schema}
-            \label{fig:sql_schema}
-        \end{figure}
-
-        
 
 
-    \subsection{Infrastructure and Deployment}
+\subsubsection{Database Schema}
+
+As database PostgreSQL with the pgvector extension is used, which adds native
+support for high-dimensional vector types and approximate nearest-neighbor search.
+For that we use the pgvector:pg17 docker image.
+The schema is normalized to Third Normal Form (3NF): albums, artists, tracks and regions are stored
+in separate tables linked by foreign keys.
+
+ISRC-based deduplication is handled via a \texttt{track\_aliases} table: if two Spotify URIs
+share the same ISRC recording identifier, only the first-seen track is stored as the canonical
+entry and duplicates are stored as aliases pointing to it.
+
+Full-text search is supported via GIN indices over track and artist names using
+PostgreSQL's built-in \texttt{tsvector}.
+Vector similarity search for the \texttt{/neighbors} endpoint uses an HNSW index
+($m{=}16$, $\mathit{ef\_construction}{=}64$) with cosine distance, provided by pgvector.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.5\textwidth]{./graphics/SQL_schema.pdf}
+    \caption{SQL Schema}
+    \label{fig:sql_schema}
+\end{figure}
+
+
+
+
+\subsection{Infrastructure and Deployment}
+\paragraph{Static Assets and Cloudflare}
+The tiling pipeline synchronizes its output (the tile JSONs, the cover atlases, and the manifest) to a Cloudflare R2 object storage with rclone. From there, a Cloudflare worker at the edge serves all static artifacts directly from R2 with aggressive caching, while requests under \texttt{/api/} are passed through to the origin, keeping virtually all traffic on the CDN and off the origin host.
+
+\begin{figure}[h]
+    \centering
+    \usetikzlibrary{arrows.meta}
+    \scalebox{0.72}{%
+        \begin{tikzpicture}[
+                box/.style={rectangle, draw, rounded corners=3pt, minimum width=2.3cm, minimum height=0.9cm, align=center, font=\small},
+                dbox/.style={rectangle, draw, rounded corners=3pt, minimum width=2.0cm, align=center, font=\small, fill=gray!20},
+                arr/.style={-{Stealth}, thick}]
+
+            \node[box, fill=gray!20] (user) at (0, -1.6) {Browser};
+
+            \node[box, fill=orange!15] (r2) at (3.5,  0.0) {R2\\(static assets)};
+            \node[box, fill=orange!15] (cf) at (3.5, -1.6) {Cloudflare\\Worker};
+
+            \node[box, fill=blue!10]  (nginx) at (7, -1.6) {nginx};
+            \node[box, fill=blue!10]  (api)   at (7, -3.0) {FastAPI};
+            \node[box, fill=gray!20] (db) at (7, -4.4) {PostgreSQL\\[0.2em]+ pgvector};
+
+            \draw[arr] (user) -- (cf);
+            \draw[arr] (cf)   -- (r2);
+            \draw[arr] (cf)   -- node[midway, above]{\texttt{/api/}} (nginx);
+            \draw[arr] (nginx) -- (api);
+            \draw[arr] (api)   -- (db);
+
+            \node[font=\small\bfseries] at (0,   0.8) {Client};
+            \node[font=\small\bfseries] at (3.5, 0.8) {Cloudflare};
+            \node[font=\small\bfseries] at (7,   0.8) {Origin};
+        \end{tikzpicture}
+    }%
+    \caption{Deployment topology}
+    \label{fig:deploy}
+\end{figure}
 
 \section{Discussion}
 
