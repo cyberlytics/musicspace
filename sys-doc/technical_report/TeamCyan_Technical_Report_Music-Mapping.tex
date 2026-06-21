@@ -56,8 +56,7 @@
 
 % For the types of users diagram (like an organigram / org chart)
 \usepackage[edges]{forest} % = pgf/TikZ-based package for drawing trees
-\usetikzlibrary{fit}
-\usetikzlibrary{arrows.meta,positioning}
+\usetikzlibrary{fit,arrows.meta,positioning}
 
 % ======================================================================
 
@@ -97,7 +96,6 @@
 
 
 \section{Introduction}
-
 Modern music streaming services have changed how people discover new music.
 Instead of manual discovery, recommendation algorithms serve millions of song suggestions daily.
 These systems typically represent songs as vectors in high-dimensional embedding spaces where similar songs cluster together primarily based on user-created playlists.
@@ -107,7 +105,6 @@ Users are left to trust the algorithm without understanding its logic, limiting 
 
 
 \subsection{Motivation}
-
 The primary motivation for this work stems from the ``black box'' problem described above and its consequences for music discovery and diversity.
 
 \subsubsection{Consequences of Opacity}
@@ -178,20 +175,156 @@ The system follows the classic three-tier separation, augmented by a set of offl
 In addition, three pipelines run at deployment, making all compute-heavy parts a run-once job: the \emph{track pipeline}, which learns the embedding and projects it to two dimensions; the \emph{regions pipeline}, which clusters and labels the resulting map; and the \emph{tiling pipeline}, which turns the computed coordinates into immutable static tiles.
 
 \subsection{Presentation Tier}
-\label{sec:presentation}
-
-TODO: A three.js application ... @Shober
+Using \texttt{three.js} over WebGL, we draw each track in the map as its album cover, since this is arguably the visual language listeners use to recognize music, enabling the possibility of familiar releases acting as landmarks. The user can then intuitively navigate the map by panning, zooming, and pinching. Hovering a cover surfaces a label with the track and artist, while clicking it opens the track in the listener's preferred streaming service, which is chosen on the first visit.
 
 \subsubsection{Tiling and Spatial Indexing}
+Since displaying 1M+ album covers at once is neither legible nor renderable, the client must show only a representative subset at each zoom level. Track density (\ref{fig:umap_density}) and popularity (\ref{fig:umap_popularity}) are both non-uniform, so selecting by either alone would underrepresent sparse or less popular regions at coarse zooms. We therefore use an adaptive, popularity-weighted quadtree that selects covers by local density while still favoring popular tracks.
+
+\begin{figure}[h]
+    \centering
+    \begin{subfigure}[b]{0.48\columnwidth}
+        \includegraphics[width=\textwidth]{./graphics/umap_density.png}
+        \caption{Track Density}
+        \label{fig:umap_density}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.48\columnwidth}
+        \includegraphics[width=\textwidth]{./graphics/umap_popularity.png}
+        \caption{Avg. Popularity}
+        \label{fig:umap_popularity}
+    \end{subfigure}
+    \caption{UMAP projection, showing non-uniform track density and popularity.}
+\end{figure}
+
+Each tile covers a rectangular region of the map and contains a fixed $n \times n$ occupancy grid. Tracks within a tile are processed in descending popularity order. The first track that falls into an empty grid cell is assigned to that tile and may be displayed at that zoom level. Any lower-popularity track that falls into an already occupied cell is passed down to the child quadrant that contains its position. This procedure is then applied recursively to each child tile until no collisions remain.
+
+This produces a quadtree in which globally and locally popular tracks appear at coarse zoom levels, while crowded regions reveal additional tracks only as the user zooms in. Sparse regions are still represented because each grid cell can contribute a track independently of the popularity density elsewhere on the map. For each track, we store the first zoom level at which it is assigned as its \texttt{tile\_depth}, enabling efficient lookup of the tile where the cover first becomes visible, which features such as search can build on.
+
+\begin{figure}[h]
+    \centering
+    \scalebox{0.82}{%
+        \begin{tikzpicture}[
+                arr/.style={-{Stealth}, thick},
+                grid/.style={gray!45, thin},
+                quad/.style={gray!45, line width=0.9pt},
+                occ/.style={fill=gray!15},
+                kept/.style={circle, fill=black, minimum size=5pt, inner sep=0pt},
+                cascaded/.style={circle, draw=black, fill=white, line width=0.5pt,
+                        minimum size=5pt, inner sep=0pt},
+                title/.style={font=\small\bfseries},
+                note/.style={font=\footnotesize, align=center},
+                rank/.style={font=\scriptsize, inner sep=1pt},
+                qlabel/.style={font=\footnotesize},
+                legend/.style={font=\footnotesize, anchor=base west}
+            ]
+
+            % top labels
+            \node[title] at (1.5,3.24) {Tile at zoom $z$};
+            \node[title] at (6.40,3.24) {Child tiles at zoom $z{+}1$};
+
+            % parent tile
+            \begin{scope}[shift={(0,-0.15)}]
+                \fill[occ] (0,2.25)    rectangle (0.75,3);
+                \fill[occ] (1.5,2.25)   rectangle (2.25,3);
+                \fill[occ] (0,0)       rectangle (0.75,0.75);
+                \fill[occ] (2.25,0.75) rectangle (3,1.5);
+
+                % grid + dividers
+                \foreach \i in {1,2,3} {
+                        \draw[grid] ({0.75*\i},0) -- ({0.75*\i},3);
+                        \draw[grid] (0,{0.75*\i}) -- (3,{0.75*\i});
+                    }
+                \draw[quad] (1.5,0) -- (1.5,3);
+                \draw[quad] (0,1.5) -- (3,1.5);
+                \draw[thick] (0,0) rectangle (3,3);
+
+                % kept tracks
+                \node[kept] at (0.30,2.62) {}; \node[rank,anchor=south] at (0.30,2.72) {$1$};
+                \node[kept] at (1.80,2.62) {}; \node[rank,anchor=south] at (1.80,2.72) {$2$};
+                \node[kept] at (0.55,0.55) {}; \node[rank,anchor=south] at (0.55,0.65) {$3$};
+                \node[kept] at (1.85,1.05) {}; \node[rank,anchor=south] at (1.85,1.15) {$4$};
+                \node[kept] at (2.70,1.38) {}; \node[rank,anchor=south] at (2.70,1.48) {$8$};
+
+                % cascaded tracks
+                \node[cascaded] at (0.55,2.42) {}; \node[rank,anchor=south] at (0.55,2.52) {$5$};
+                \node[cascaded] at (2.05,2.42) {}; \node[rank,anchor=south] at (2.05,2.52) {$6$};
+                \node[cascaded] at (0.25,0.25) {}; \node[rank,anchor=south] at (0.25,0.35) {$7$};
+                \node[cascaded] at (2.50,0.98) {}; \node[rank,anchor=south] at (2.50,1.08) {$9$};
+                \node[cascaded] at (2.80,0.90) {}; \node[rank,anchor=south] at (2.80,1.00) {$10$};
+
+                \node[note] at (1.5,-0.30) {$n \times n$ occupancy grid};
+            \end{scope}
+
+            % arrow
+            \draw[arr] (3.20,1.35) -- (4.70,1.35);
+            \node[note] at (3.95,1.75) {collisions\\descend};
+
+            % child tiles
+            % NW
+            \begin{scope}[shift={(4.90,1.625)}]
+                \fill[occ] (0.3375,0.675) rectangle (0.675,1.0125);
+                \foreach \i in {1,2,3} {
+                        \draw[grid] ({0.3375*\i},0) -- ({0.3375*\i},1.35);
+                        \draw[grid] (0,{0.3375*\i}) -- (1.35,{0.3375*\i});
+                    }
+                \draw[thick] (0,0) rectangle (1.35,1.35);
+                \node[kept] at (0.52,0.81) {}; \node[rank,anchor=south] at (0.52,0.91) {$5$};
+                \node[qlabel] at (0.675,-0.26) {NW};
+            \end{scope}
+
+            % NE
+            \begin{scope}[shift={(6.55,1.625)}]
+                \fill[occ] (0.3375,0.675) rectangle (0.675,1.0125);
+                \foreach \i in {1,2,3} {
+                        \draw[grid] ({0.3375*\i},0) -- ({0.3375*\i},1.35);
+                        \draw[grid] (0,{0.3375*\i}) -- (1.35,{0.3375*\i});
+                    }
+                \draw[thick] (0,0) rectangle (1.35,1.35);
+                \node[kept] at (0.52,0.81) {}; \node[rank,anchor=south] at (0.52,0.91) {$6$};
+                \node[qlabel] at (0.675,-0.26) {NE};
+            \end{scope}
+
+            % SW
+            \begin{scope}[shift={(4.90,-0.275)}]
+                \fill[occ] (0,0) rectangle (0.3375,0.3375);
+                \foreach \i in {1,2,3} {
+                        \draw[grid] ({0.3375*\i},0) -- ({0.3375*\i},1.35);
+                        \draw[grid] (0,{0.3375*\i}) -- (1.35,{0.3375*\i});
+                    }
+                \draw[thick] (0,0) rectangle (1.35,1.35);
+                \node[kept] at (0.22,0.21) {}; \node[rank,anchor=south] at (0.22,0.31) {$7$};
+                \node[qlabel] at (0.675,-0.26) {SW};
+            \end{scope}
+
+            % SE
+            \begin{scope}[shift={(6.55,-0.275)}]
+                \fill[occ] (0.675,0.675)  rectangle (1.0125,1.0125);
+                \fill[occ] (1.0125,0.675) rectangle (1.35,1.0125);
+                \foreach \i in {1,2,3} {
+                        \draw[grid] ({0.3375*\i},0) -- ({0.3375*\i},1.35);
+                        \draw[grid] (0,{0.3375*\i}) -- (1.35,{0.3375*\i});
+                    }
+                \draw[thick] (0,0) rectangle (1.35,1.35);
+                \node[kept] at (0.85,0.88) {}; \node[rank,anchor=south] at (0.85,0.98) {$9$};
+                \node[kept] at (1.17,0.81)  {}; \node[rank,anchor=south] at (1.17,0.91)  {$10$};
+                \node[qlabel] at (0.675,-0.26) {SE};
+            \end{scope}
+
+            % legend
+            \node[kept]     at (2.55,-1.10) {}; \node[legend] at (2.70,-1.17) {kept};
+            \node[cascaded] at (4.05,-1.10) {}; \node[legend] at (4.20,-1.17) {collisions};
+
+        \end{tikzpicture}
+    }%
+    \caption{Popularity-weighted quadtree assignment. Tracks colliding in an occupancy-grid cell (shaded) descend from the parent tile into child tiles.}
+\end{figure}
 
 \subsubsection{Cover Atlases and Hilbert Ordering}
+Every cover is downscaled to a fixed cell size and packed into large WebP texture atlases rather than fetched individually, making it possible to draw a large set of covers from a few GPU textures. To exploit spatial locality, covers are packed in Hilbert-curve order within each zoom level~\cite{notdot_spatial}, which maps nearby tiles to nearby positions along a single 1D sequence, so covers that are visible together on screen tend to land in the same atlas.
 
 \subsubsection{Client-Side Streaming and Rendering}
-
-\subsubsection{Interaction}
+A \texttt{manifest.json} describes the tile grid, the atlas geometry, and the coordinate bounds. The client keeps a tile cache and, on every viewport change, computes the set of tiles overlapping the viewport at the current target zoom, fetches any missing tiles together with their atlases, and once the cache is full, evicts the least-recently-seen tiles and disposes of the atlas textures this leaves unreferenced.
 
 \subsection{Application Tier}
-
 We decided to use Python for the backend because of its great data science ecosystem and easy-to-use FastAPI framework.
 It consists of three main parts: the RestAPI endpoints, the data processing pipelines,
 and a PostgreSQL database with the pgvector extension for persistent storage, full-text search, and vector similarity search.
@@ -216,7 +349,6 @@ and a PostgreSQL database with the pgvector extension for persistent storage, fu
 \end{figure}
 
 \subsubsection{REST API}
-
 The REST API is implemented using FastAPI, which provides a modern,
 high-performance interface for handling HTTP requests. It exposes several
 endpoints that interact with the database through SQLAlchemy, which manages
@@ -270,7 +402,6 @@ image for a slim and lightweight setup.
 \newpage
 
 \subsubsection{Data Processing Pipelines}
-
 The data processing consists of two sequential pipelines, both written in Python and
 designed to run once during initial deployment.
 The \textbf{Track Pipeline} downloads the dataset, generates embeddings, and stores tracks
@@ -297,7 +428,6 @@ A subset of these embeddings is then used to train the UMAP dimensionality reduc
 
 \begin{figure}[h]
     \centering
-    \usetikzlibrary{arrows.meta}
     \scalebox{0.72}{%
         \begin{tikzpicture}[
                 box/.style={rectangle, draw, rounded corners=3pt, minimum width=2.3cm, minimum height=0.9cm, align=center, font=\small},
@@ -365,13 +495,13 @@ boundaries become more distinct and region labels more reliable, as illustrated 
     \centering
     \begin{subfigure}[b]{0.48\columnwidth}
         \includegraphics[width=\textwidth]{./graphics/cluster1t.png}
-        \caption{one thousand songs}
+        \caption{1,000 songs}
         \label{fig:regions_small}
     \end{subfigure}
     \hfill
     \begin{subfigure}[b]{0.48\columnwidth}
         \includegraphics[width=\textwidth]{./graphics/cluster1mio.png}
-        \caption{1 million songs}
+        \caption{1,000,000 songs}
         \label{fig:regions_full}
     \end{subfigure}
     \caption{Region clustering with one thousand songs (left) vs.\ 1 million (right).}
@@ -409,11 +539,10 @@ Vector similarity search for the \texttt{/neighbors} endpoint uses an HNSW index
 
 \subsection{Infrastructure and Deployment}
 \paragraph{Static Assets and Cloudflare}
-The tiling pipeline synchronizes its output (the tile JSONs, the cover atlases, and the manifest) to a Cloudflare R2 object storage with rclone. From there, a Cloudflare worker at the edge serves all static artifacts directly from R2 with aggressive caching, while requests under \texttt{/api/} are passed through to the origin, keeping virtually all traffic on the CDN and off the origin host.
+The tiling pipeline synchronizes its output (the tile JSONs, the cover atlases, and the manifest) to a Cloudflare R2 object storage with rclone. From there, a Cloudflare worker serves all static artifacts directly from R2 with aggressive caching, while requests under \texttt{/api/} are passed through to the origin, keeping virtually all traffic on the CDN and off the origin host.
 
 \begin{figure}[h]
     \centering
-    \usetikzlibrary{arrows.meta}
     \scalebox{0.72}{%
         \begin{tikzpicture}[
                 box/.style={rectangle, draw, rounded corners=3pt, minimum width=2.3cm, minimum height=0.9cm, align=center, font=\small},
