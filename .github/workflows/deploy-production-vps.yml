@@ -5,6 +5,9 @@ on:
   release:
     types: [published]
 
+permissions:
+  contents: read
+
 jobs:
   deploy-production:
     runs-on: ubuntu-latest
@@ -38,8 +41,9 @@ jobs:
         run: |
           ssh hetzner-deploy "whoami && hostname"
 
-      - name: Write R2 credentials file
+      - name: Create r2 env file
         run: |
+          umask 077
           cat > sys-src/deploy/r2.env <<EOF
           R2_BUCKET=${{ secrets.R2_BUCKET }}
           RCLONE_CONFIG_R2_TYPE=s3
@@ -49,7 +53,7 @@ jobs:
           RCLONE_CONFIG_R2_ENDPOINT=https://${{ secrets.R2_ACCOUNT_ID }}.eu.r2.cloudflarestorage.com
           EOF
 
-      - name: Upload compose files
+      - name: Upload files
         run: |
           rsync -az --delete --delete-excluded \
             --include='/compose.prod.yml' \
@@ -58,8 +62,8 @@ jobs:
             --include='/init/***' \
             --exclude='*' \
             sys-src/deploy/ \
-            hetzner-deploy:/home/deploy/music-map-upload/
+            hetzner-deploy:/home/deploy/musicspace-upload/
 
       - name: Run deployment
         run: |
-          ssh hetzner-deploy "sudo systemd-run --no-block --unit=music-map-deploy /usr/local/bin/deploy-music-map"
+          ssh hetzner-deploy "sudo /usr/bin/systemd-run --no-block --collect --unit=musicspace-deploy /usr/local/bin/deploy-musicspace"

@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths-ignore:
+      - "sys-doc/**"
       - "sys-src/musicspace-cdn-assets/**"
 
 permissions:
