@@ -5,11 +5,16 @@ services:
   db:
     image: pgvector/pgvector:pg17
     restart: unless-stopped
+
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./init/schema.sql:/docker-entrypoint-initdb.d/schema.sql
-    env_file:
-      - .env
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?missing POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?missing POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing POSTGRES_PASSWORD}
+
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\"" ]
       interval: 10s
@@ -17,16 +22,25 @@ services:
       retries: 5
       start_period: 30s
 
+
   backend:
     image: ${DOCKER_IMAGE_BACKEND}:${IMAGE_TAG:-latest}
     restart: unless-stopped
-    env_file:
-      - .env
+
     depends_on:
+      db:
+        condition: service_healthy
       frontend-pipeline:
         condition: service_completed_successfully
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?missing POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?missing POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing POSTGRES_PASSWORD}
+
     expose:
       - "8000"
+
     healthcheck:
       test: [ "CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()\"" ]
       interval: 15s
@@ -34,29 +48,40 @@ services:
       retries: 5
       start_period: 20s
 
+
   pipeline:
     image: ${DOCKER_IMAGE_PIPELINE}:${IMAGE_TAG:-latest}
     restart: "no"
-    env_file:
-      - .env
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?missing POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?missing POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing POSTGRES_PASSWORD}
+      KAGGLE_API_TOKEN: ${KAGGLE_API_TOKEN:?missing KAGGLE_API_TOKEN}
     depends_on:
       db:
         condition: service_healthy
     volumes:
       - ./data:/app/data
 
+
   frontend:
     image: ${DOCKER_IMAGE_FRONTEND}:${IMAGE_TAG:-latest}
     restart: unless-stopped
-    ports:    
+
+    ports:
       - "443:443"
+
     depends_on:
       backend:
         condition: service_healthy
+      frontend-pipeline:
+        condition: service_completed_successfully
+
     volumes:
       - ./cf_cert.pem:/etc/nginx/ssl/cf_cert.pem:ro
       - ./cf_key.pem:/etc/nginx/ssl/cf_key.pem:ro
       - ./cloudflare_ca.pem:/etc/nginx/ssl/cloudflare_ca.pem:ro
+
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health >/dev/null || exit 1" ]
       interval: 15s
@@ -64,15 +89,25 @@ services:
       retries: 5
       start_period: 20s
 
+
   frontend-pipeline:
     image: ${DOCKER_IMAGE_FRONTEND_PIPELINE}:${IMAGE_TAG:-latest}
     restart: "no"
+
     depends_on:
       pipeline:
         condition: service_completed_successfully
-    env_file:
-      - .env
-      - r2.env
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?missing POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?missing POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing POSTGRES_PASSWORD}
+      R2_BUCKET: ${R2_BUCKET:?missing R2_BUCKET}
+      RCLONE_CONFIG_R2_TYPE: ${RCLONE_CONFIG_R2_TYPE:?missing RCLONE_CONFIG_R2_TYPE}
+      RCLONE_CONFIG_R2_PROVIDER: ${RCLONE_CONFIG_R2_PROVIDER:?missing RCLONE_CONFIG_R2_PROVIDER}
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${RCLONE_CONFIG_R2_ACCESS_KEY_ID:?missing RCLONE_CONFIG_R2_ACCESS_KEY_ID}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${RCLONE_CONFIG_R2_SECRET_ACCESS_KEY:?missing RCLONE_CONFIG_R2_SECRET_ACCESS_KEY}
+      RCLONE_CONFIG_R2_ENDPOINT: ${RCLONE_CONFIG_R2_ENDPOINT:?missing RCLONE_CONFIG_R2_ENDPOINT}
     volumes:
       - ./data:/app/data
 
