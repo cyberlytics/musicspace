@@ -28,8 +28,6 @@ services:
     restart: unless-stopped
 
     depends_on:
-      db:
-        condition: service_healthy
       frontend-pipeline:
         condition: service_completed_successfully
 
@@ -72,8 +70,6 @@ services:
       - "443:443"
 
     depends_on:
-      backend:
-        condition: service_healthy
       frontend-pipeline:
         condition: service_completed_successfully
 
