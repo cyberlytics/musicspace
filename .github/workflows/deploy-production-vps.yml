@@ -66,4 +66,4 @@ jobs:
 
       - name: Run deployment
         run: |
-          ssh hetzner-deploy "sudo /usr/local/bin/deploy-musicspace"
+          ssh hetzner-deploy "sudo /usr/bin/systemd-run --no-block --collect --unit=musicspace-deploy /usr/local/bin/deploy-musicspace"
