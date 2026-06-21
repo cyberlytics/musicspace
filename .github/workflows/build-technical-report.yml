@@ -1,6 +1,7 @@
 name: Build technical report
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
