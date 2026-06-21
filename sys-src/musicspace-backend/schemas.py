@@ -14,17 +14,17 @@ class AlbumBase(BaseModel):
 
 class TrackResponse(BaseModel):
     """
-    Structure of the Respond for Similarity search or Full text search
+    Structure of the response for track endpoints
     """
     track_uri: str
     track_uri_apple: int | None = None
     track_name: str
-    album_uri: str | None = None
-    album_name: str | None = None
-    artwork_hash: str | None = None
+    album: AlbumBase | None = None
+    artists: list[ArtistBase] = []
     popularity: int
     x_coord: float
     y_coord: float
+    tile_depth: int
 
 
 class TrackInsert(BaseModel):
