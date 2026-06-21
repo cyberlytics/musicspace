@@ -129,20 +129,6 @@ def insert_track(db: Session, track: TrackInsert):
         """), {"track_uri": track.track_uri, "artist_uri": artist.artist_uri, "position": position})
 
 
-def get_artists_by_track(db: Session, track_uri: str) -> list:
-    result = db.execute(
-        text("""
-            SELECT a.artist_uri, a.artist_name
-            FROM artists a
-            JOIN track_artists ta ON a.artist_uri = ta.artist_uri
-            WHERE ta.track_uri = :track_uri
-            ORDER BY ta.position
-        """),
-        {"track_uri": track_uri}
-    )
-    return result.mappings().all()
-
-
 def fulltext_search(db: Session, query: str):
     """
     Fulltext Search over Songtitles and Artists
@@ -181,26 +167,6 @@ def fulltext_search(db: Session, query: str):
     return result.mappings().first()
 
 
-def get_tracks_by_coords(db: Session, x: float, y: float, size: float, min_pop: int, max_pop: int) -> list:
-    """
-    Returns all tracks within a square bounding box.
-    (x, y) is the top-left corner, size is the side length.
-    """
-    result = db.execute(
-        text("""
-            SELECT t.track_uri, t.track_uri_apple, t.track_name, t.album_uri,
-                   al.album_name, al.artwork_hash, t.popularity, t.x_coord, t.y_coord
-            FROM tracks t LEFT JOIN albums al ON t.album_uri = al.album_uri
-            WHERE t.tile_depth != -1
-              AND t.x_coord >= :x AND t.x_coord <= :x_max
-              AND t.y_coord >= :y AND t.y_coord <= :y_max
-              AND t.popularity >= :min_pop AND t.popularity <= :max_pop
-        """),
-        {"x": x, "x_max": x + size, "y": y, "y_max": y + size, "min_pop": min_pop, "max_pop": max_pop}
-    )
-    return result.mappings().all()
-
-
 def find_similar_tracks(db: Session, track_uri: str, limit: int = 10):
     """
     Finding Similar Tracks via Similarity Search in Embedding Space
@@ -218,13 +184,35 @@ def find_similar_tracks(db: Session, track_uri: str, limit: int = 10):
 
     result = db.execute(
         text("""
-            SELECT t.track_uri, t.track_uri_apple, t.track_name, t.album_uri,
-                   al.album_name, al.artwork_hash, t.popularity, t.x_coord, t.y_coord, t.tile_depth
-            FROM tracks t LEFT JOIN albums al ON t.album_uri = al.album_uri
-            WHERE t.track_uri != :uri AND t.tile_depth != -1
-            ORDER BY t.embedding <=> CAST(:vec AS vector)
-            LIMIT :limit
+            WITH nearest AS (
+                SELECT t.track_uri, t.track_uri_apple, t.track_name, t.album_uri,
+                       t.popularity, t.x_coord, t.y_coord, t.tile_depth,
+                       t.embedding <=> (SELECT embedding FROM tracks WHERE track_uri = :uri) AS distance
+                FROM tracks t
+                WHERE t.track_uri != :uri
+                  AND t.tile_depth != -1
+                  AND EXISTS (SELECT 1 FROM tracks WHERE track_uri = :uri)
+                ORDER BY distance
+                LIMIT :limit
+            )
+            SELECT n.track_uri, n.track_uri_apple, n.track_name,
+                   n.popularity, n.x_coord, n.y_coord, n.tile_depth,
+                   (SELECT json_build_object(
+                       'album_uri',    al.album_uri,
+                       'album_name',   al.album_name,
+                       'artwork_hash', al.artwork_hash)
+                    FROM albums al WHERE al.album_uri = n.album_uri) AS album,
+                   (SELECT COALESCE(
+                       json_agg(json_build_object(
+                           'artist_uri',  ar.artist_uri,
+                           'artist_name', ar.artist_name) ORDER BY ta.position),
+                       '[]'::json)
+                    FROM track_artists ta
+                    JOIN artists ar ON ar.artist_uri = ta.artist_uri
+                    WHERE ta.track_uri = n.track_uri) AS artists
+            FROM nearest n
+            ORDER BY n.distance
         """),
-        {"uri": track_uri, "vec": str(row["embedding"]), "limit": limit}
+        {"uri": track_uri, "limit": limit}
     )
-    return result.mappings().all()
+    return [dict(r) for r in result.mappings().all()]
