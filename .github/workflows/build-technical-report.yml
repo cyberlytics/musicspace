@@ -26,17 +26,74 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             biber \
+            lmodern \
             make \
-            texlive-bibtex-extra \
-            texlive-fonts-extra \
-            texlive-fonts-recommended \
-            texlive-lang-english \
-            texlive-lang-german \
-            texlive-latex-base \
-            texlive-latex-extra \
-            texlive-latex-recommended \
-            texlive-pictures \
-            texlive-publishers
+            texlive-full
+
+      - name: Check LaTeX package availability
+        working-directory: sys-doc/technical_report
+        run: |
+          missing=0
+          for file in \
+            IEEEtran.cls \
+            acronym.sty \
+            afterpage.sty \
+            amsfonts.sty \
+            amsmath.sty \
+            amssymb.sty \
+            babel.sty \
+            biblatex.sty \
+            booktabs.sty \
+            caption.sty \
+            ccicons.sty \
+            cleveref.sty \
+            csquotes.sty \
+            diagbox.sty \
+            doclicense.sty \
+            english.ldf \
+            etoolbox.sty \
+            extdash.sty \
+            float.sty \
+            fontenc.sty \
+            flushend.sty \
+            fontawesome.sty \
+            forest.sty \
+            glyphtounicode.tex \
+            graphicx.sty \
+            hyperref.sty \
+            hypcap.sty \
+            inputenc.sty \
+            lmodern.sty \
+            lipsum.sty \
+            listings.sty \
+            lscape.sty \
+            microtype.sty \
+            newtxtt.sty \
+            ngerman.ldf \
+            orcidlink.sty \
+            paralist.sty \
+            pdfcomment.sty \
+            pdflscape.sty \
+            pgf-umlsd.sty \
+            relsize.sty \
+            siunitx.sty \
+            stfloats.sty \
+            subcaption.sty \
+            subfig.sty \
+            tcolorbox.sty \
+            times.sty \
+            tikz.sty \
+            upquote.sty \
+            url.sty \
+            xcolor.sty \
+            xspace.sty; do
+            if ! kpsewhich "$file" > /dev/null; then
+              echo "::error::Missing LaTeX dependency: $file"
+              missing=1
+            fi
+          done
+
+          exit "$missing"
 
       - name: Build PDF
         working-directory: sys-doc/technical_report
