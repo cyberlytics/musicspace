@@ -23,11 +23,11 @@
 \cstechrepInstitution{Ostbayerische Technische Hochschule Amberg\-/Weiden}
 \cstechrepAddress{Amberg, Germany}
 %\cstechrepAddress{Amberg, Deutschland} % DE
-\cstechrepType{Concept Paper}
+\cstechrepType{Technical Report}
 %\cstechrepType{Konzeptpapier} % DE
 \cstechrepYear{2026}
 \cstechrepMonth{06}
-\cstechrepNumber{CL-CP-\cstechrepYear{}-42}
+\cstechrepNumber{CL-TR-\cstechrepYear{}-42}
 \cstechrepLang{english}  % en-US
 
 
@@ -138,6 +138,37 @@ However, their analysis focused on aggregate platform-level effects rather than 
 
 
 \section{Architectural Goals}
+
+\subsection{Scalability}
+The system must handle datasets ranging from thousands to multi-millions of tracks 
+without architectural changes. 
+Algorithms such as HDBSCAN are chosen specifically to avoid fixed parameters that would 
+not scale.
+
+\subsection{Performance}
+All serving-layer queries must support interactive use. This is achieved through 
+an HNSW index for approximate nearest-neighbor search, GIN indices for full-text search, 
+and a viewport-based bounding box endpoint that limits the number of tracks loaded to the visible map region.
+
+\subsection{Interactive Responsiveness}
+The frontend is implemented as a Single-Page Application, avoiding full page reloads. 
+Combined with the bounding box endpoint, only the tracks currently visible in the viewport are fetched, 
+enabling smooth panning and zooming over large datasets.
+
+\subsection{Deployability}
+All components are containerized and orchestrated via Docker Compose. Both pipelines execute automatically 
+on first deployment and use a done-flag mechanism to prevent redundant recomputation on restart.
+
+\subsection{Memory Efficiency}
+The data ingestion pipeline uses a memory-mapped file parser, keeping memory consumption independent of dataset 
+size and enabling processing of large datasets on resource-constrained infrastructure.
+
+\subsection{Maintainability}
+A strict layered architecture separates the presentation tier (frontend SPA), application tier (REST API, pipelines),
+ and data tier (PostgreSQL). Clear interface boundaries between layers — REST endpoints between frontend and backend,
+  SQLAlchemy as the database abstraction — allow each component to be developed, tested, and replaced independently.
+
+
 
 \section{Architecture}
 
@@ -254,7 +285,7 @@ Kaggle is used to conveniently manage dataset uploads and downloads. We initiall
 
 In the following we are only explaining the approach with our private dataset.
 
-\paragraph{Track Pipeline.}
+\paragraph{Track Pipeline}
 After downloading, the dataset is read with a self-written binary parser. To keep memory usage independent of dataset size, the parser uses a memory-mapped file instead of loading the entire
 file into RAM.
 The parsed data is then directly preprocessed and used to train Gensim's Word2Vec embedding model sequentially over the playlist data.
@@ -262,7 +293,7 @@ The parsed data is then directly preprocessed and used to train Gensim's Word2Ve
 A subset of these embeddings is then used to train the UMAP dimensionality reducer. The trained model is applied to all embedded vectors to obtain
 2D coordinates for each track, which are subsequently stored in the database and served as the basis for the music map.
 
-\paragraph{Regions Pipeline.}
+\paragraph{Regions Pipeline}
 
 \begin{figure}[h]
     \centering
