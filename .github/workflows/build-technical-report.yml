@@ -1,0 +1,60 @@
+name: Build technical report
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "sys-doc/technical_report/**"
+      - "!sys-doc/technical_report/[0-9]*_TeamCyan_Technical_Report_Music-Mapping.pdf"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: technical-report-pdf-main
+  cancel-in-progress: true
+
+jobs:
+  build-pdf:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install LaTeX dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            biber \
+            make \
+            texlive-bibtex-extra \
+            texlive-fonts-extra \
+            texlive-fonts-recommended \
+            texlive-lang-english \
+            texlive-lang-german \
+            texlive-latex-base \
+            texlive-latex-extra \
+            texlive-latex-recommended \
+            texlive-pictures \
+            texlive-publishers
+
+      - name: Build PDF
+        working-directory: sys-doc/technical_report
+        run: |
+          make clean
+          make
+
+      - name: Commit generated PDF
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A -- "sys-doc/technical_report/[0-9]*_TeamCyan_Technical_Report_Music-Mapping.pdf"
+
+          if git diff --cached --quiet; then
+            echo "No generated PDF changes to commit."
+            exit 0
+          fi
+
+          git commit -m "Update technical report PDF"
+          git push
