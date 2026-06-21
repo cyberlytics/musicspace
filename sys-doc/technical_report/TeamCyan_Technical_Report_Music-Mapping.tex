@@ -23,11 +23,11 @@
 \cstechrepInstitution{Ostbayerische Technische Hochschule Amberg\-/Weiden}
 \cstechrepAddress{Amberg, Germany}
 %\cstechrepAddress{Amberg, Deutschland} % DE
-\cstechrepType{Concept Paper}
+\cstechrepType{Technical Report}
 %\cstechrepType{Konzeptpapier} % DE
 \cstechrepYear{2026}
 \cstechrepMonth{06}
-\cstechrepNumber{CL-CP-\cstechrepYear{}-42}
+\cstechrepNumber{CL-TR-\cstechrepYear{}-42}
 \cstechrepLang{english}  % en-US
 
 
@@ -56,8 +56,7 @@
 
 % For the types of users diagram (like an organigram / org chart)
 \usepackage[edges]{forest} % = pgf/TikZ-based package for drawing trees
-\usetikzlibrary{fit}
-\usetikzlibrary{arrows.meta,positioning}
+\usetikzlibrary{fit,arrows.meta,positioning}
 
 % ======================================================================
 
@@ -97,7 +96,6 @@
 
 
 \section{Introduction}
-
 Modern music streaming services have changed how people discover new music.
 Instead of manual discovery, recommendation algorithms serve millions of song suggestions daily.
 These systems typically represent songs as vectors in high-dimensional embedding spaces where similar songs cluster together primarily based on user-created playlists.
@@ -107,7 +105,6 @@ Users are left to trust the algorithm without understanding its logic, limiting 
 
 
 \subsection{Motivation}
-
 The primary motivation for this work stems from the ``black box'' problem described above and its consequences for music discovery and diversity.
 
 \subsubsection{Consequences of Opacity}
@@ -140,10 +137,41 @@ However, their analysis focused on aggregate platform-level effects rather than 
 
 \section{Architectural Goals}
 
+\subsection{Scalability}
+The system must handle datasets ranging from thousands to multi-millions of tracks 
+without architectural changes. 
+Algorithms such as HDBSCAN are chosen specifically to avoid fixed parameters that would 
+not scale.
+
+\subsection{Performance}
+All serving-layer queries must support interactive use. This is achieved through 
+an HNSW index for approximate nearest-neighbor search, GIN indices for full-text search, 
+and a viewport-based bounding box endpoint that limits the number of tracks loaded to the visible map region.
+
+\subsection{Interactive Responsiveness}
+The frontend is implemented as a Single-Page Application, avoiding full page reloads. 
+Combined with the bounding box endpoint, only the tracks currently visible in the viewport are fetched, 
+enabling smooth panning and zooming over large datasets.
+
+\subsection{Deployability}
+All components are containerized and orchestrated via Docker Compose. Both pipelines execute automatically 
+on first deployment and use a done-flag mechanism to prevent redundant recomputation on restart.
+
+\subsection{Memory Efficiency}
+The data ingestion pipeline uses a memory-mapped file parser, keeping memory consumption independent of dataset 
+size and enabling processing of large datasets on resource-constrained infrastructure.
+
+\subsection{Maintainability}
+A strict layered architecture separates the presentation tier (frontend SPA), application tier (REST API, pipelines),
+ and data tier (PostgreSQL). Clear interface boundaries between layers — REST endpoints between frontend and backend,
+  SQLAlchemy as the database abstraction — allow each component to be developed, tested, and replaced independently.
+
+
+
 \section{Architecture}
 
 \subsection{Overall}
-The system follows the classic three-tier separation, augmented by a set of offline batch pipelines: a static application that renders the map in-browser using WebGL, streaming the precomputed map tiles and album-cover atlases, as the \emph{presentation tier}; a FastAPI service that answers queries that require live computation—full-text search and embedding-similarity lookup—as the \emph{application tier}; and lastly, the \emph{data tier}, a PostgreSQL database extended with pgvector, providing both full-text and vector indices.
+The system follows the classic three-tier separation, augmented by a set of offline batch pipelines: a static application that renders the map in-browser, streaming the precomputed map tiles and album-cover atlases, as the \emph{presentation tier}; a FastAPI service that answers queries that require live computation—full-text search and embedding-similarity lookup—as the \emph{application tier}; and lastly, the \emph{data tier}, a PostgreSQL database extended with pgvector, providing both full-text and vector indices.
 
 In addition, three pipelines run at deployment, making all compute-heavy parts a run-once job: the \emph{track pipeline}, which learns the embedding and projects it to two dimensions; the \emph{regions pipeline}, which clusters and labels the resulting map; and the \emph{tiling pipeline}, which turns the computed coordinates into immutable static tiles.
 
@@ -167,12 +195,142 @@ Additionally, interactivity within the mesh-based canvas was implemented using a
 As the project evolved, the architecture underwent a strategic shift to enhance the visual user experience, replacing the abstract geometric meshes with actual album cover art sourced from a Kaggle dataset. To accommodate rendering images efficiently, the map architecture was transitioned to a tile-based approach using pre-rendered assets from a CDN.
 
 \subsubsection{Tiling and Spatial Indexing}
+Since displaying 1M+ album covers at once is neither legible nor renderable, the client must show only a representative subset at each zoom level. Track density (\ref{fig:umap_density}) and popularity (\ref{fig:umap_popularity}) are both non-uniform, so selecting by either alone would underrepresent sparse or less popular regions at coarse zooms. We therefore use an adaptive, popularity-weighted quadtree that selects covers by local density while still favoring popular tracks.
+
+\begin{figure}[h]
+    \centering
+    \begin{subfigure}[b]{0.48\columnwidth}
+        \includegraphics[width=\textwidth]{./graphics/umap_density.png}
+        \caption{track density}
+        \label{fig:umap_density}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.48\columnwidth}
+        \includegraphics[width=\textwidth]{./graphics/umap_popularity.png}
+        \caption{avg. popularity}
+        \label{fig:umap_popularity}
+    \end{subfigure}
+    \caption{UMAP projection, showing non-uniform track density and popularity.}
+\end{figure}
+
+Each tile covers a rectangular region of the map and contains a fixed $n \times n$ occupancy grid. Tracks within a tile are processed in descending popularity order. The first track that falls into an empty grid cell is assigned to that tile and may be displayed at that zoom level. Any lower-popularity track that falls into an already occupied cell is passed down to the child quadrant that contains its position. This procedure is then applied recursively to each child tile until no collisions remain.
+
+This produces a quadtree in which globally and locally popular tracks appear at coarse zoom levels, while crowded regions reveal additional tracks only as the user zooms in. Sparse regions are still represented because each grid cell can contribute a track independently of the popularity density elsewhere on the map. For each track, we store the first zoom level at which it is assigned as its \texttt{tile\_depth}, enabling efficient lookup of the tile where the cover first becomes visible, which features such as search can build on.
+
+\begin{figure}[h]
+    \centering
+    \scalebox{0.82}{%
+        \begin{tikzpicture}[
+                arr/.style={-{Stealth}, thick},
+                grid/.style={gray!45, thin},
+                quad/.style={gray!45, line width=0.9pt},
+                occ/.style={fill=gray!15},
+                kept/.style={circle, fill=black, minimum size=5pt, inner sep=0pt},
+                cascaded/.style={circle, draw=black, fill=white, line width=0.5pt,
+                        minimum size=5pt, inner sep=0pt},
+                title/.style={font=\small\bfseries},
+                note/.style={font=\footnotesize, align=center},
+                rank/.style={font=\scriptsize, inner sep=1pt},
+                qlabel/.style={font=\footnotesize},
+                legend/.style={font=\footnotesize, anchor=base west}
+            ]
+
+            % top labels
+            \node[title] at (1.5,3.24) {Tile at zoom $z$};
+            \node[title] at (6.40,3.24) {Child tiles at zoom $z{+}1$};
+
+            % parent tile
+            \begin{scope}[shift={(0,-0.15)}]
+                \fill[occ] (0,2.25)    rectangle (0.75,3);
+                \fill[occ] (1.5,2.25)   rectangle (2.25,3);
+                \fill[occ] (0,0)       rectangle (0.75,0.75);
+                \fill[occ] (2.25,0.75) rectangle (3,1.5);
+
+                % grid + dividers
+                \foreach \i in {1,2,3} {
+                        \draw[grid] ({0.75*\i},0) -- ({0.75*\i},3);
+                        \draw[grid] (0,{0.75*\i}) -- (3,{0.75*\i});
+                    }
+                \draw[quad] (1.5,0) -- (1.5,3);
+                \draw[quad] (0,1.5) -- (3,1.5);
+                \draw[thick] (0,0) rectangle (3,3);
+
+                % kept tracks
+                \node[kept] at (0.30,2.62) {}; \node[rank,anchor=south] at (0.30,2.72) {$1$};
+                \node[kept] at (1.80,2.62) {}; \node[rank,anchor=south] at (1.80,2.72) {$2$};
+                \node[kept] at (0.55,0.55) {}; \node[rank,anchor=south] at (0.55,0.65) {$3$};
+                \node[kept] at (1.85,1.05) {}; \node[rank,anchor=south] at (1.85,1.15) {$4$};
+                \node[kept] at (2.70,1.38) {}; \node[rank,anchor=south] at (2.70,1.48) {$8$};
+
+                % cascaded tracks
+                \node[cascaded] at (0.55,2.42) {}; \node[rank,anchor=south] at (0.55,2.52) {$5$};
+                \node[cascaded] at (2.05,2.42) {}; \node[rank,anchor=south] at (2.05,2.52) {$6$};
+                \node[cascaded] at (0.25,0.25) {}; \node[rank,anchor=south] at (0.25,0.35) {$7$};
+                \node[cascaded] at (2.50,0.98) {}; \node[rank,anchor=south] at (2.50,1.08) {$9$};
+                \node[cascaded] at (2.80,0.90) {}; \node[rank,anchor=south] at (2.80,1.00) {$10$};
+            \end{scope}
+
+            % arrow
+            \draw[arr] (3.20,1.35) -- (4.70,1.35);
+            \node[note] at (3.95,1.75) {collisions\\descend};
+
+            % child block
+            \begin{scope}[shift={(4.90,-0.15)}, scale={3/3.15}]
+                % NW
+                \begin{scope}[shift={(0.15,1.65)}]
+                    \foreach \i in {1,2,3} {
+                            \draw[grid] ({0.3375*\i},0) -- ({0.3375*\i},1.35);
+                            \draw[grid] (0,{0.3375*\i}) -- (1.35,{0.3375*\i});
+                        }
+                    \draw[thick] (0,0) rectangle (1.35,1.35);
+                    \node[kept] at (0.52,0.81) {}; \node[rank,anchor=south] at (0.52,0.91) {$5$};
+                \end{scope}
+                % NE
+                \begin{scope}[shift={(1.65,1.65)}]
+                    \foreach \i in {1,2,3} {
+                            \draw[grid] ({0.3375*\i},0) -- ({0.3375*\i},1.35);
+                            \draw[grid] (0,{0.3375*\i}) -- (1.35,{0.3375*\i});
+                        }
+                    \draw[thick] (0,0) rectangle (1.35,1.35);
+                    \node[kept] at (0.52,0.81) {}; \node[rank,anchor=south] at (0.52,0.91) {$6$};
+                \end{scope}
+                % SW
+                \begin{scope}[shift={(0.15,0.15)}]
+                    \foreach \i in {1,2,3} {
+                            \draw[grid] ({0.3375*\i},0) -- ({0.3375*\i},1.35);
+                            \draw[grid] (0,{0.3375*\i}) -- (1.35,{0.3375*\i});
+                        }
+                    \draw[thick] (0,0) rectangle (1.35,1.35);
+                    \node[kept] at (0.22,0.21) {}; \node[rank,anchor=south] at (0.22,0.31) {$7$};
+                \end{scope}
+                % SE
+                \begin{scope}[shift={(1.65,0.15)}]
+                    \foreach \i in {1,2,3} {
+                            \draw[grid] ({0.3375*\i},0) -- ({0.3375*\i},1.35);
+                            \draw[grid] (0,{0.3375*\i}) -- (1.35,{0.3375*\i});
+                        }
+                    \draw[thick] (0,0) rectangle (1.35,1.35);
+                    \node[kept] at (0.85,0.88) {}; \node[rank,anchor=south] at (0.85,0.98) {$9$};
+                    \node[kept] at (1.17,0.81)  {}; \node[rank,anchor=south] at (1.17,0.91)  {$10$};
+                \end{scope}
+
+                % enclosing square
+                \draw[thick] (0,0) rectangle (3.15,3.15);
+            \end{scope}
+
+            % legend
+            \node[kept]     at (2.55,-0.65) {}; \node[legend] at (2.70,-0.72) {kept};
+            \node[cascaded] at (4.05,-0.65) {}; \node[legend] at (4.20,-0.72) {collisions};
+
+        \end{tikzpicture}
+    }%
+    \caption{Popularity-weighted quadtree assignment. Tracks colliding in an occupancy-grid cell (shaded) descend from the parent tile into child tiles.}
+\end{figure}
 
 \subsubsection{Cover Atlases and Hilbert Ordering}
+Every cover is downscaled to a fixed cell size and packed into large WebP texture atlases rather than fetched individually, making it possible to draw a large set of covers from a few GPU textures. To exploit spatial locality, covers are packed in Hilbert-curve order within each zoom level~\cite{notdot_spatial}, which maps nearby tiles to nearby positions along a single 1D sequence, so covers that are visible together on screen tend to land in the same atlas.
 
 \subsubsection{Client-Side Streaming and Rendering}
-
-\subsubsection{Interaction}
+A \texttt{manifest.json} describes the tile grid, the atlas geometry, and the coordinate bounds. The client keeps a tile cache and, on every viewport change, computes the set of tiles overlapping the viewport at the current target zoom, fetches any missing tiles together with their atlases, and once the cache is full, evicts the least-recently-seen tiles and disposes of the atlas textures this leaves unreferenced.
 
 Following the architectural shift, the development workflow was adapted to the new tile-based foundation, centering on the implementation of the global search functionality as the primary interaction overlay. Designed as a modern UI framework, the search window is structured to utilize asynchronous JavaScript (\texttt{fetch}) to query the track data and dynamically display a scrollable, matching list of results. Upon selecting a song, the system communicates with the map engine to seamlessly pan and center the camera on the exact coordinates of the selected track on the tile map.
 
@@ -183,7 +341,6 @@ Additionally, the mid-project pivot to the Kaggle cover dataset and the tile-bas
 
 
 \subsection{Application Tier}
-
 We decided to use Python for the backend because of its great data science ecosystem and easy-to-use FastAPI framework.
 It consists of three main parts: the RestAPI endpoints, the data processing pipelines,
 and a PostgreSQL database with the pgvector extension for persistent storage, full-text search, and vector similarity search.
@@ -208,7 +365,6 @@ and a PostgreSQL database with the pgvector extension for persistent storage, fu
 \end{figure}
 
 \subsubsection{REST API}
-
 The REST API is implemented using FastAPI, which provides a modern,
 high-performance interface for handling HTTP requests. It exposes several
 endpoints that interact with the database through SQLAlchemy, which manages
@@ -262,7 +418,6 @@ image for a slim and lightweight setup.
 \newpage
 
 \subsubsection{Data Processing Pipelines}
-
 The data processing consists of two sequential pipelines, both written in Python and
 designed to run once during initial deployment.
 The \textbf{Track Pipeline} downloads the dataset, generates embeddings, and stores tracks
@@ -277,7 +432,7 @@ Kaggle is used to conveniently manage dataset uploads and downloads. We initiall
 
 In the following we are only explaining the approach with our private dataset.
 
-\paragraph{Track Pipeline.}
+\paragraph{Track Pipeline}
 After downloading, the dataset is read with a self-written binary parser. To keep memory usage independent of dataset size, the parser uses a memory-mapped file instead of loading the entire
 file into RAM.
 The parsed data is then directly preprocessed and used to train Gensim's Word2Vec embedding model sequentially over the playlist data.
@@ -285,11 +440,10 @@ The parsed data is then directly preprocessed and used to train Gensim's Word2Ve
 A subset of these embeddings is then used to train the UMAP dimensionality reducer. The trained model is applied to all embedded vectors to obtain
 2D coordinates for each track, which are subsequently stored in the database and served as the basis for the music map.
 
-\paragraph{Regions Pipeline.}
+\paragraph{Regions Pipeline}
 
 \begin{figure}[h]
     \centering
-    \usetikzlibrary{arrows.meta}
     \scalebox{0.72}{%
         \begin{tikzpicture}[
                 box/.style={rectangle, draw, rounded corners=3pt, minimum width=2.3cm, minimum height=0.9cm, align=center, font=\small},
@@ -357,13 +511,13 @@ boundaries become more distinct and region labels more reliable, as illustrated 
     \centering
     \begin{subfigure}[b]{0.48\columnwidth}
         \includegraphics[width=\textwidth]{./graphics/cluster1t.png}
-        \caption{one thousand songs}
+        \caption{1,000 songs}
         \label{fig:regions_small}
     \end{subfigure}
     \hfill
     \begin{subfigure}[b]{0.48\columnwidth}
         \includegraphics[width=\textwidth]{./graphics/cluster1mio.png}
-        \caption{1 million songs}
+        \caption{1,000,000 songs}
         \label{fig:regions_full}
     \end{subfigure}
     \caption{Region clustering with one thousand songs (left) vs.\ 1 million (right).}
@@ -401,11 +555,10 @@ Vector similarity search for the \texttt{/neighbors} endpoint uses an HNSW index
 
 \subsection{Infrastructure and Deployment}
 \paragraph{Static Assets and Cloudflare}
-The tiling pipeline synchronizes its output (the tile JSONs, the cover atlases, and the manifest) to a Cloudflare R2 object storage with rclone. From there, a Cloudflare worker at the edge serves all static artifacts directly from R2 with aggressive caching, while requests under \texttt{/api/} are passed through to the origin, keeping virtually all traffic on the CDN and off the origin host.
+The tiling pipeline synchronizes its output (the tile JSONs, the cover atlases, and the manifest) to a Cloudflare R2 object storage with rclone. From there, a Cloudflare worker serves all static artifacts directly from R2 with aggressive caching, while requests under \texttt{/api/} are passed through to the origin, keeping virtually all traffic on the CDN and off the origin host.
 
 \begin{figure}[h]
     \centering
-    \usetikzlibrary{arrows.meta}
     \scalebox{0.72}{%
         \begin{tikzpicture}[
                 box/.style={rectangle, draw, rounded corners=3pt, minimum width=2.3cm, minimum height=0.9cm, align=center, font=\small},
