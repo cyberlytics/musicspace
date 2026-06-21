@@ -3,13 +3,48 @@ set -euo pipefail
 
 APP_DIR="/opt/musicspace"
 UPLOAD_DIR="/home/deploy/musicspace-upload"
+LOG_DIR="/var/log/musicspace"
+LOG_FILE="$LOG_DIR/deploy.log"
+STATUS_FILE="$LOG_DIR/deploy.status"
 
 COMPOSE=(docker compose -p musicspace --env-file .env --env-file r2.env -f compose.prod.yml)
+
+install -d -m 755 "$LOG_DIR"
+touch "$LOG_FILE"
+chmod 644 "$LOG_FILE"
+exec > >(tee -a "$LOG_FILE") 2>&1
 
 cleanup() {
   rm -f "$UPLOAD_DIR/r2.env"
 }
-trap cleanup EXIT
+
+on_exit() {
+  local status=$?
+  local finished_at
+  finished_at="$(date -Is)"
+
+  cleanup
+  {
+    echo "finished_at=$finished_at"
+    echo "exit_status=$status"
+  } > "$STATUS_FILE"
+  chmod 644 "$STATUS_FILE"
+
+  if [ "$status" -eq 0 ]; then
+    echo "Deployment completed successfully at $finished_at"
+  else
+    echo "Deployment failed with exit status $status at $finished_at"
+  fi
+  exit "$status"
+}
+trap on_exit EXIT
+
+echo "Starting deployment at $(date -Is)"
+{
+  echo "started_at=$(date -Is)"
+  echo "exit_status=running"
+} > "$STATUS_FILE"
+chmod 644 "$STATUS_FILE"
 
 if [ ! -f "$UPLOAD_DIR/compose.prod.yml" ]; then
   echo "Missing $UPLOAD_DIR/compose.prod.yml"
