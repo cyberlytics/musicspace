@@ -109,7 +109,8 @@ The primary motivation for this work stems from the ``black box'' problem descri
 
 \subsubsection{Consequences of Opacity}
 The lack of transparency in recommendation systems creates harm beyond user confusion.
-When users cannot see why certain songs are suggested, they are left to rely on opaque systems whose decisions may appear arbitrary or manipulative.
+When users cannot see why certain songs are sNader.15
+uggested, they are left to rely on opaque systems whose decisions may appear arbitrary or manipulative.
 This lack of explainability can reduce trust, especially in a world where AI fatigue is increasing and users are becoming more skeptical of algorithmic decisions in everyday digital services.
 Recommendation systems may also reinforce mainstream listening patterns, marginalize niche genres, and limit exposure to underrepresented artists.
 Without insight into the logic behind recommendations, users have no practical way to identify these effects, question them, or decide whether the algorithmic view of their taste aligns with their own understanding.
@@ -175,7 +176,23 @@ The system follows the classic three-tier separation, augmented by a set of offl
 In addition, three pipelines run at deployment, making all compute-heavy parts a run-once job: the \emph{track pipeline}, which learns the embedding and projects it to two dimensions; the \emph{regions pipeline}, which clusters and labels the resulting map; and the \emph{tiling pipeline}, which turns the computed coordinates into immutable static tiles.
 
 \subsection{Presentation Tier}
-Using \texttt{three.js} over WebGL, we draw each track in the map as its album cover, since this is arguably the visual language listeners use to recognize music, enabling the possibility of familiar releases acting as landmarks. The user can then intuitively navigate the map by panning, zooming, and pinching. Hovering a cover surfaces a label with the track and artist, while clicking it opens the track in the listener's preferred streaming service, which is chosen on the first visit.
+\label{sec:presentation}
+
+The initial development phase focused on building a Minimum Viable Product (MVP) using the Three.js library to establish an interactive canvas. The camera setup utilized an \texttt{OrthographicCamera} combined with \texttt{OrbitControls} to allow for smooth 2D-like panning and zooming. Initially, dummy data was used to establish the rendering pipeline before connecting to the backend FastAPI endpoints to fetch real track coordinates and popularity metrics.
+
+To ensure high performance while rendering up to 40,000 data points simultaneously, an \texttt{InstancedMesh} approach was utilized. A significant graphical challenge emerged due to track clusters sharing identical or highly similar coordinates, which led to visual fusion and a loss of distinct shapes. To mitigate this issue, two rendering strategies were applied:
+First, a slightly larger background \texttt{InstancedMesh} was rendered behind the actual track meshes using a distinct color and \texttt{polygonOffset} to visually separate dense clusters.
+Second, the scale of each mesh was dynamically calculated based on the track's popularity score and the current camera zoom level. 
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\columnwidth]{./graphics/mvp_canvas.png}
+    \caption{Initial mesh-based Three.js MVP}
+    \label{fig:frontend_mvp}
+\end{figure}
+
+Additionally, interactivity within the mesh-based canvas was implemented using a \texttt{Raycaster}. By capturing the normalized device coordinates of the user's mouse pointer, the application identified the specific \texttt{instanceId} of hovered meshes. This data was subsequently used to dynamically update and display an HTML/CSS-based tooltip containing the track title and artist name. The camera logic was also structured to automatically center on the most popular tracks upon initialization, programmatically revealing more niche tracks as the user zoomed closer into dense regions.
+
+As the project evolved, the architecture underwent a strategic shift to enhance the visual user experience, replacing the abstract geometric meshes with actual album cover art sourced from a Kaggle dataset. To accommodate rendering images efficiently, the map architecture was transitioned to a tile-based approach using pre-rendered assets from a CDN.
 
 \subsubsection{Tiling and Spatial Indexing}
 Since displaying 1M+ album covers at once is neither legible nor renderable, the client must show only a representative subset at each zoom level. Track density (\ref{fig:umap_density}) and popularity (\ref{fig:umap_popularity}) are both non-uniform, so selecting by either alone would underrepresent sparse or less popular regions at coarse zooms. We therefore use an adaptive, popularity-weighted quadtree that selects covers by local density while still favoring popular tracks.
@@ -314,6 +331,14 @@ Every cover is downscaled to a fixed cell size and packed into large WebP textur
 
 \subsubsection{Client-Side Streaming and Rendering}
 A \texttt{manifest.json} describes the tile grid, the atlas geometry, and the coordinate bounds. The client keeps a tile cache and, on every viewport change, computes the set of tiles overlapping the viewport at the current target zoom, fetches any missing tiles together with their atlases, and once the cache is full, evicts the least-recently-seen tiles and disposes of the atlas textures this leaves unreferenced.
+
+Following the architectural shift, the development workflow was adapted to the new tile-based foundation, centering on the implementation of the global search functionality as the primary interaction overlay. Designed as a modern UI framework, the search window is structured to utilize asynchronous JavaScript (\texttt{fetch}) to query the track data and dynamically display a scrollable, matching list of results. Upon selecting a song, the system communicates with the map engine to seamlessly pan and center the camera on the exact coordinates of the selected track on the tile map.
+
+\subsubsection{Frontend Development Challenges}
+A primary challenge during this stage was the highly time-consuming nature of developing the initial 3D map engine using Three.js. While coordinate mapping concepts were manageable, fine-tuning them for optimal visual output required significant time investment. Furthermore, the initial data integration required a brief synchronization phase during deployment, wherein minor bugs within the FastAPI endpoints were collaboratively resolved to establish a stable data flow before real track data could be visualized.
+
+Additionally, the mid-project pivot to the Kaggle cover dataset and the tile-based rendering system meant replacing the initial mesh-based Three.js canvas. While this architectural shift interrupted ongoing rendering implementations, it provided a valuable learning experience in agile software development, requiring a rapid adaptation to a changing codebase and a strategic transition toward developing standalone interface overlays on top of the new tile infrastructure. Due to the fast-paced nature of these structural changes, formal frontend unit testing was deferred in favor of rapid visual prototyping.
+
 
 \subsection{Application Tier}
 We decided to use Python for the backend because of its great data science ecosystem and easy-to-use FastAPI framework.
