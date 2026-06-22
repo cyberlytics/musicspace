@@ -7,7 +7,11 @@ WORKDIR /app
 ADD . /app
 
 # install requirements -> pyproject.toml
-RUN uv sync
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc g++ && \
+    uv sync && \
+    apt-get purge -y --auto-remove gcc g++ && \
+    rm -rf /var/lib/apt/lists/*
 
 EXPOSE 8000
 
