@@ -1,4 +1,4 @@
-\PassOptionsToPackage{type=CC,modifier=by,version=4.0}{doclicense}
+ \PassOptionsToPackage{type=CC,modifier=by,version=4.0}{doclicense}
 \documentclass[conference,a4paper,flushend]{cs-techrep}
 \pdfoutput=1 % pdflatex hint for arxiv.org (within first 5 lines)
 
@@ -14,7 +14,7 @@
 \cstechrepAuthorListBib{Shober Akbari and Sebastian Kleber and Jonas Konzack and Mattis Schulte and Christoph P. Neumann}
 
 % Capitalization: https://capitalizemytitle.com/style/Chicago/
-\cstechrepTitleTex{musicspace: A Web-Based Visualization Approach}
+\cstechrepTitleTex{musicspace: Interactive Visualization of Music Recommendation Embedding Spaces}
  % IF you need manual linebreaks in the titel, then clone the title without linebreaks for BibTeX:
 \cstechrepTitleBib{{\cstechrepTitleTex}}
 
@@ -50,7 +50,6 @@
 \usepackage{relsize}     % i.a., \textsmaller{...}
 \usepackage{lipsum}      % for blindtext
 \usepackage{float}       % placing
-\usepackage{placeins}    % \FloatBarrier
 \usepackage{tikz}        % drawings
 \usepackage{pgf-umlsd}   % diagrams
 \usepackage{subcaption}  % caption
@@ -84,56 +83,63 @@
 \maketitle
 
 \begin{abstract}
-    Music streaming platforms like Spotify rely on complex recommendation algorithms that operate in high-dimensional embedding spaces, often creating a ``black box'' effect where users cannot understand how and why certain songs are suggested.
-    This paper presents a web-based cloud application designed to visualize these abstract music embedding spaces, making recommendation mechanisms more transparent and interpretable.
-    Songs are mapped as points in a two-dimensional visual space derived from publicly available playlists, where spatial proximity reflects musical similarity and visual depth reflects popularity.
-    Region labels are derived from playlist names, surfacing the vocabulary listeners themselves use to describe music, and a unified search interface accepts artist names, song titles, and descriptive phrases alike.
-    The platform transforms algorithmic recommendation into an interactive, exploratory experience, allowing users to understand and navigate their musical landscape from a different point of view.
+    Music streaming platforms like Spotify rely on complex recommendation algorithms that operate in high-dimensional embedding spaces, often creating a ``black box'' effect in which neither listeners nor artists can see how songs are surfaced, ranked, or suppressed.
+    This opacity allows platforms to quietly abuse these algorithms, as the years-long controversy over commissioned ``ghost artists'' and the alleged \emph{Perfect Fit Content} program on Spotify shows~\cite{pelly2025ghosts}, sustainably breaking users' trust in these systems.
+    This paper presents \emph{musicspace}, an attempt at restoring that trust by letting users directly interact with these abstract embedding spaces.
+    Rather than a ranked feed of opaque suggestions, users are given a navigable map of the full musical landscape, making regions that ranked systems tend to leave unseen, seen, turning algorithmic recommendation into an interactive, transparent experience explorable on their own terms.
 \end{abstract}
 
 \begin{IEEEkeywords}
-    music recommendation systems, embedding visualization, algorithmic transparency, interactive data exploration, cloud-based application
+    music recommendation systems, embedding visualization, algorithmic transparency, algorithmic accountability, interactive data exploration
 \end{IEEEkeywords}
 
 
 \section{Introduction}
 Modern music streaming services have changed how people discover new music.
-Recommendation algorithms now serve millions of song suggestions daily, largely supplanting manual discovery.
-These systems typically represent songs as vectors in high-dimensional embedding spaces where similar songs cluster together primarily based on user-created playlists.
-However, this sophisticated machinery remains invisible to end users, who experience only the final outputs: personalized playlists or algorithmic suggestions.
-When a platform recommends a song, the underlying reasoning---the mathematical relationships that deemed it ``similar'' to one's preferences---remains hidden.
-Users are left to trust the algorithm without understanding its logic, limiting their ability to engage critically with the recommendations they receive.
+Instead of manual discovery, recommendation algorithms serve millions of song suggestions daily.
+These systems typically represent songs as vectors in high-dimensional embedding spaces, where similar songs cluster together, derived from sources such as user-generated playlists~\cite{anderson2020algorithmic}.
+Yet these algorithms remain largely hidden from the people they affect: listeners experience only the final outputs as personalized playlists or algorithmic suggestions, while the mathematical relationships that deem a song ``similar'' stay hidden.
+This represents more than a comprehension gap but an asymmetry of power, with the platform alone able to see, shape, and exploit the structure, while everyone who depends on it must take the output on trust.
 
+\section{Motivation}
+The primary motivation for this work stems from this very asymmetry and its consequences for listeners, artists, and the integrity of music discovery.
+\subsection{Consequences of Opacity}
+With the curation layer closed and opaque, meaningful external oversight becomes difficult, enabling abuse.
+The most prominent example of this is the long-running controversy over so-called ``fake'' or ``ghost'' artists on Spotify.
+Beginning in 2016, reports alleged that the platform was commissioning tracks under fabricated artist names and placing them on high-traffic curated playlists~\cite{mbw2016fakeartists}.
+More recent reporting has further alleged that these practices were motivated by a desire to reduce royalty payments to working musicians and that the practice grew increasingly entangled with AI-generated music~\cite{pelly2025ghosts}, claims that Spotify has consistently denied. 
+Regardless of whether these specific claims are ultimately substantiated, such practices are feasible and could remain undetected for years.
+Opacity therefore does more than reduce trust in an era of growing AI fatigue---it weakens the mechanisms of accountability that would otherwise deter the substitution of real artists, the marginalization of niche genres, and the quiet reshaping of listening toward whatever is cheapest for the platform to serve.
 
-\subsection{Motivation}
-The primary motivation for this work stems from the ``black box'' problem described above and its consequences for music discovery and diversity.
-
-\subsubsection{Consequences of Opacity}
-The lack of transparency in recommendation systems creates harm beyond user confusion.
-When users cannot see why certain songs are suggested, they are left to rely on opaque systems whose decisions may appear arbitrary or manipulative.
-This lack of explainability can reduce trust, especially in a world where AI fatigue is increasing and users are becoming more skeptical of algorithmic decisions in everyday digital services.
-Recommendation systems may also reinforce mainstream listening patterns, marginalize niche genres, and limit exposure to underrepresented artists.
-Without insight into the logic behind recommendations, users have no practical way to identify these effects, question them, or decide whether the algorithmic view of their taste aligns with their own understanding.
-
-\subsubsection{Why Visualization?}
+\subsection{Why Visualization?}
 While textual explanations provide surface-level justification, spatial visualization offers qualitatively different insight.
 Embedding spaces encode the complete relational structure underlying recommendations---not just individual song-to-song connections, but the entire topology of musical similarity as perceived by the algorithm.
 By making this structure visually explorable, users can identify clusters, detect outliers, recognize patterns in their own listening habits, and critically assess whether the algorithmic ``map'' aligns with their understanding of musical relationships.
-A spatial interface also exposes the parts of the catalog that ranked feeds tend to suppress: regions of low popularity, stylistic adjacencies that lie outside a user's established profile, and the boundaries between clusters where genres meet.
+The same view also supports accountability by revealing parts of the catalog that ranked feeds tend to suppress---less popular regions, connections outside a user's immediate profile, and the boundary zones where genres meet.
 
-\subsubsection{Democratic Access and Broader Impact}
-Existing visualization research often remains confined to academic papers or specialized prototypes, making it inaccessible to general users.
-By building a public, web-based platform based on a corpus of publicly available playlist data, we aim to make the structure behind recommendation systems easier to inspect, explore, and discuss.
-This work serves multiple constituencies: casual listeners gain exploratory tools for music discovery, educators can use the platform to teach algorithmic concepts, and researchers can study user interaction with embedding spaces.
-This work contributes to the growing movement for algorithmic transparency and user empowerment in an increasingly algorithm-mediated world.
+\subsection{Democratic Access and Broader Impact}
+Existing visualization approaches often remain confined to academic papers or specialized prototypes, making it inaccessible to general users.
+By building a public, web-based platform based on a corpus of user-generated playlists, we aim to contribute to the broader movement for algorithmic transparency and accountability.
+This work serves multiple constituencies: casual listeners gain exploratory tools for music discovery; artists a view of where their work sits within the space that distributes it; educators can use the platform to teach algorithmic concepts; and researchers and journalists a view on systems that are otherwise studied only from the outside.
 
 \section{Related Work}
 
-Research on algorithmic recommendation systems has demonstrated their significant influence on consumption patterns.
+\subsection{Algorithmic Recommendation and Diversity}
+Research on recommendation systems has demonstrated their significant influence on consumption patterns.
 Anderson et al.\ \cite{anderson2020algorithmic} analyzed how Spotify's recommendation algorithms affect listening diversity, revealing that algorithmic curation can both expand and constrain musical exposure.
-However, their analysis focused on aggregate platform-level effects rather than providing individual users with tools to understand these mechanisms---a gap our visualization approach aims to address.
+However, their analysis focused on aggregate platform-level effects rather than providing individual users with tools to understand these mechanisms---a gap our approach aims to address.
 
+\subsection{Interactive Music Maps}
+Two long-running projects established the idea of music as a navigable map and are the closest predecessors to our work:
 
+Marek Gibney's \emph{Music-Map}~\cite{musicmap}, part of the Gnod (Global Network of Discovery) project and online since 2005, renders an artist as an animated text cloud in which proximity reflects how often listeners associate two artists; clicking a name re-centers the map on it. Its positions are derived not from audio or playlists but from explicit crowdsourced preferences collected through the sibling tool Gnoosic, which asks users to name multiple artists they like together~\cite{gibney2026pc}.
+
+Glenn McDonald's \emph{Every Noise at Once}~\cite{everynoise}, created in 2013 at The Echo Nest and later maintained within Spotify, instead maps the genre space: roughly six thousand algorithmically derived genres are placed in a readability-adjusted scatter plot whose axes correspond to aggregate audio characteristics (organic versus mechanical, dense versus spiky). The site has not been updated since its creator was laid off from Spotify in late 2023.
+
+\subsection{Web-Based Embedding Visualizations} 
+A particularly relevant non-music precedent is Sey Min's \emph{Climate Change Impact Filter}, developed for Google Arts \& Culture Lab~\cite{google_impactfilter}. 
+The project visualizes a large collection of climate-related images interactively, reducing high-dimensional embeddings into a navigable three-dimensional layout with many structural parallels to \emph{musicspace}. 
+Beyond conceptual alignment, it also served as a direct reference point for the frontend architecture, which was subsequently adapted and extended for this project.
 
 \section{Architectural Goals}
 
@@ -175,17 +181,7 @@ The system follows the classic three-tier separation, augmented by a set of offl
 In addition, three pipelines run at deployment, making all compute-heavy parts a run-once job: the \emph{track pipeline}, which learns the embedding and projects it to two dimensions; the \emph{regions pipeline}, which clusters and labels the resulting map; and the \emph{tiling pipeline}, which turns the computed coordinates into immutable static tiles.
 
 \subsection{Presentation Tier}
-\label{sec:presentation}
-
-The presentation tier is built on Three.js with an \texttt{OrthographicCamera} and \texttt{OrbitControls} for smooth 2D-like panning and zooming.
-Album covers are rendered via a tile-based approach using pre-rendered assets served from a CDN; an earlier mesh-based prototype (Fig.~\ref{fig:frontend_mvp}) informed the interaction model and several design decisions described below.
-
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=\columnwidth]{./graphics/mvp_canvas.png}
-    \caption{Initial mesh-based Three.js prototype.}
-    \label{fig:frontend_mvp}
-\end{figure}
+Using \texttt{three.js} over WebGL, we draw each track in the map as its album cover, since this is arguably the visual language listeners use to recognize music, enabling the possibility of familiar releases acting as landmarks. The user can then intuitively navigate the map by panning, zooming, and pinching. Hovering a cover surfaces a label with the track and artist, while clicking it opens the track in the listener's preferred streaming service, which is chosen on the first visit.
 
 \subsubsection{Tiling and Spatial Indexing}
 Since displaying 1M+ album covers at once is neither legible nor renderable, the client must show only a representative subset at each zoom level. Track density (\ref{fig:umap_density}) and popularity (\ref{fig:umap_popularity}) are both non-uniform, so selecting by either alone would underrepresent sparse or less popular regions at coarse zooms. We therefore use an adaptive, popularity-weighted quadtree that selects covers by local density while still favoring popular tracks.
@@ -229,7 +225,7 @@ This produces a quadtree in which globally and locally popular tracks appear at 
 
             % top labels
             \node[title] at (1.5,3.24) {Tile at zoom $z$};
-            \node[title] at (6.40,3.24) {Child tiles at zoom $z{+}1$};
+            \node[title] at (4.875,3.24) {Child tiles at zoom $z{+}1$};
 
             % parent tile
             \begin{scope}[shift={(0,-0.15)}]
@@ -262,12 +258,8 @@ This produces a quadtree in which globally and locally popular tracks appear at 
                 \node[cascaded] at (2.80,0.90) {}; \node[rank,anchor=south] at (2.80,1.00) {$10$};
             \end{scope}
 
-            % arrow
-            \draw[arr] (3.20,1.35) -- (4.70,1.35);
-            \node[note] at (3.95,1.75) {collisions\\descend};
-
             % child block
-            \begin{scope}[shift={(4.90,-0.15)}, scale={3/3.15}]
+            \begin{scope}[shift={(3.40,-0.15)}, scale={3/3.15}]
                 % NW
                 \begin{scope}[shift={(0.15,1.65)}]
                     \foreach \i in {1,2,3} {
@@ -311,8 +303,8 @@ This produces a quadtree in which globally and locally popular tracks appear at 
             \end{scope}
 
             % legend
-            \node[kept]     at (2.55,-0.65) {}; \node[legend] at (2.70,-0.72) {kept};
-            \node[cascaded] at (4.05,-0.65) {}; \node[legend] at (4.20,-0.72) {collisions};
+            \node[kept]     at (1.85,-0.65) {}; \node[legend] at (2.00,-0.72) {kept};
+            \node[cascaded] at (3.35,-0.65) {}; \node[legend] at (3.50,-0.72) {collisions};
 
         \end{tikzpicture}
     }%
@@ -320,26 +312,10 @@ This produces a quadtree in which globally and locally popular tracks appear at 
 \end{figure}
 
 \subsubsection{Cover Atlases and Hilbert Ordering}
-Every cover is downscaled to a fixed cell size and packed into large WebP texture 
-atlases rather than fetched individually, making it possible to draw a large set of covers from a 
-few GPU textures. To exploit spatial locality, covers are packed in Hilbert-curve order within each zoom 
-level~\cite{notdot_spatial}, which maps nearby tiles to nearby positions along a single 1D sequence, so 
-covers that are visible together on screen tend to land in the same atlas.
+Every cover is downscaled to a fixed cell size and packed into large WebP texture atlases rather than fetched individually, making it possible to draw a large set of covers from a few GPU textures. To exploit spatial locality, covers are packed in Hilbert-curve order within each zoom level~\cite{notdot_spatial}, which maps nearby tiles to nearby positions along a single 1D sequence, so covers that are visible together on screen tend to land in the same atlas.
 
 \subsubsection{Client-Side Streaming and Rendering}
-A \texttt{manifest.json} describes the tile grid, the atlas geometry, and the coordinate bounds. The 
-client keeps a tile cache and, on every viewport change, computes the set of tiles overlapping the viewport 
-at the current target zoom, fetches any missing tiles together with their atlases, and once the cache is full, 
-evicts the least-recently-seen tiles and disposes of the atlas textures this leaves unreferenced.
-
-A global search overlay queries the REST API asynchronously via \texttt{fetch} and displays a scrollable result list.
-Upon selecting a track, the map engine pans and centers the camera on its coordinates.
-
-\subsubsection{Implementation Notes}
-Developing the Three.js map engine required significant fine-tuning to achieve correct coordinate mapping and visual output.
-A mid-project pivot from the mesh-based canvas to the tile-based system necessitated replacing the rendering layer;
-frontend unit tests were deferred in favor of visual prototyping during this transition.
-
+A \texttt{manifest.json} describes the tile grid, the atlas geometry, and the coordinate bounds. The client keeps a tile cache and, on every viewport change, computes the set of tiles overlapping the viewport at the current target zoom, fetches any missing tiles together with their atlases, and once the cache is full, evicts the least-recently-seen tiles and disposes of the atlas textures this leaves unreferenced.
 
 \subsection{Application Tier}
 Python was selected for its mature data-science ecosystem and the FastAPI framework.
@@ -553,7 +529,7 @@ Vector similarity search for the \texttt{/neighbors} endpoint uses an HNSW index
 \paragraph{Static Assets and Cloudflare}
 The tiling pipeline synchronizes its output (the tile JSONs, the cover atlases, and the manifest) to a Cloudflare R2 object storage with rclone. From there, a Cloudflare worker serves all static artifacts directly from R2 with aggressive caching, while requests under \texttt{/api/} are passed through to the origin, keeping virtually all traffic on the CDN and off the origin host.
 
-\begin{figure}[htbp]
+\begin{figure}[h]
     \centering
     \scalebox{0.72}{%
         \begin{tikzpicture}[
