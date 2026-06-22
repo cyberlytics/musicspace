@@ -1,4 +1,4 @@
-MAIN = TeamCyan_Technical_Report_Music-Mapping
+MAIN = TeamCyan_Musicspace_Architecture
 DATE := $(shell date +%Y%m%d)
 OUTPUT = $(DATE)_$(MAIN)
 LATEX = pdflatex -interaction=nonstopmode

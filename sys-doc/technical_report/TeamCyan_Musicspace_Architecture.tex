@@ -1,4 +1,5 @@
- \PassOptionsToPackage{type=CC,modifier=by,version=4.0}{doclicense}
+\PassOptionsToPackage{hyphens}{url}
+\PassOptionsToPackage{type=CC,modifier=by,version=4.0}{doclicense}
 \documentclass[conference,a4paper,flushend]{cs-techrep}
 \pdfoutput=1 % pdflatex hint for arxiv.org (within first 5 lines)
 
@@ -53,10 +54,11 @@
 \usepackage{tikz}        % drawings
 \usepackage{pgf-umlsd}   % diagrams
 \usepackage{subcaption}  % caption
+\usepackage{xurl}
 
 % For the types of users diagram (like an organigram / org chart)
 \usepackage[edges]{forest} % = pgf/TikZ-based package for drawing trees
-\usetikzlibrary{fit,arrows.meta,positioning}
+\usetikzlibrary{fit,arrows.meta,positioning,backgrounds,shapes.geometric}
 
 % ======================================================================
 
@@ -68,9 +70,11 @@
 
 % cf. https://ctan.org/pkg/acronym
 \begin{acronym}
-    \acro{gui}[GUI]{Graphical User Interface}
-    \acro{ide}[IDE]{Integrated Development Environment}
-    \acro{spa}[SPA]{Single-Page Application}
+    \acro{cdn}[CDN]{Content Delivery Network}
+    \acro{isrc}[ISRC]{International Standard Recording Code}
+    \acro{knn}[KNN]{k-Nearest Neighbor}
+    \acro{3nf}[3NF]{Third Normal Form}
+    \acro{vps}[VPS]{Virtual Private Server}
 \end{acronym}
 
 % https://www.silbentrennung24.de/
@@ -83,10 +87,10 @@
 \maketitle
 
 \begin{abstract}
-    Music streaming platforms like Spotify rely on complex recommendation algorithms that operate in high-dimensional embedding spaces, often creating a ``black box'' effect in which neither listeners nor artists can see how songs are surfaced, ranked, or suppressed.
+    Music streaming platforms like Spotify rely on complex recommendation algorithms that operate in high-dimensional embedding spaces, often creating a ``black box'' effect in which neither listeners nor artists can see how tracks are surfaced, ranked, or suppressed.
     This opacity allows platforms to quietly abuse these algorithms, as the years-long controversy over commissioned ``ghost artists'' and the alleged \emph{Perfect Fit Content} program on Spotify shows~\cite{pelly2025ghosts}, sustainably breaking users' trust in these systems.
     This paper presents \emph{musicspace}, an attempt at restoring that trust by letting users directly interact with these abstract embedding spaces.
-    Rather than a ranked feed of opaque suggestions, users are given a navigable map of the full musical landscape, making regions that ranked systems tend to leave unseen, seen, turning algorithmic recommendation into an interactive, transparent experience explorable on their own terms.
+    Rather than a ranked feed of opaque suggestions, users are given a navigable map of the full musical embeddings, making regions that ranked systems tend to leave unseen, seen, turning algorithmic recommendation into an interactive, transparent experience explorable on their own terms.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -96,48 +100,36 @@
 
 \section{Introduction}
 Modern music streaming services have changed how people discover new music.
-Instead of manual discovery, recommendation algorithms serve millions of song suggestions daily.
-These systems typically represent songs as vectors in high-dimensional embedding spaces, where similar songs cluster together, derived from sources such as user-generated playlists~\cite{anderson2020algorithmic}.
+Instead of manual discovery, music recommendation algorithms serve millions of suggestions daily.
+These systems typically represent tracks as vectors in high-dimensional embedding spaces, where similar tracks cluster together, derived from sources such as user-generated playlists~\cite{anderson2020algorithmic}.
 Yet these algorithms remain largely hidden from the people they affect:
-listeners experience only the final outputs as personalized playlists or algorithmic suggestions, while the mathematical relationships that deem a song ``similar'' stay hidden.
-This represents more than a comprehension gap but an asymmetry of power, with the platform alone able to see, shape, and exploit the structure, while everyone who depends on it must take the output on trust.
+listeners experience only the final outputs as personalized playlists or algorithmic suggestions, while the mathematical relationships that deem a track ``similar'' stay hidden.
+This represents an asymmetry of power, with the platform alone able to see, shape, and exploit the structure, while everyone who depends on it must take the output on trust.
 
 \section{Motivation}
 The primary motivation for this work stems from this very asymmetry and its consequences for listeners, artists, and the integrity of music discovery.
-\subsection{Consequences of Opacity}
-With the curation layer closed and opaque, meaningful external oversight becomes difficult, enabling abuse.
-The most prominent example of this is the long-running controversy over so-called ``fake'' or ``ghost'' artists on Spotify.
-Beginning in 2016, reports alleged that the platform was commissioning tracks under fabricated artist names and placing them on high-traffic curated playlists~\cite{mbw2016fakeartists}.
-More recent reporting has further alleged that these practices were motivated by a desire to reduce royalty payments to working musicians and that the practice grew increasingly entangled with AI-generated music~\cite{pelly2025ghosts}, claims that Spotify has consistently denied. 
-Regardless of whether these specific claims are ultimately substantiated, such practices are feasible and could remain undetected for years.
-Opacity therefore does more than reduce trust in an era of growing AI fatigue---it weakens the mechanisms of accountability that would otherwise deter the substitution of real artists, the marginalization of niche genres, and the quiet reshaping of listening toward whatever is cheapest for the platform to serve.
+With the logic governing curation closed and opaque, meaningful external oversight becomes difficult, enabling abuse.
 
-\subsection{Why Visualization?}
-While textual explanations provide surface-level justification, spatial visualization offers qualitatively different insight.
-Embedding spaces encode the complete relational structure underlying recommendations---not just individual song-to-song connections, but the entire topology of musical similarity as perceived by the algorithm.
-By making this structure visually explorable, users can identify clusters, detect outliers, recognize patterns in their own listening habits, and critically assess whether the algorithmic ``map'' aligns with their understanding of musical relationships.
-The same view also supports accountability by revealing parts of the catalog that ranked feeds tend to suppress---less popular regions, connections outside a user's immediate profile, and the boundary zones where genres meet.
+The most prominent example is the controversy over ``ghost artists'' on Spotify: beginning in 2016, reports alleged the platform commissioned tracks under fabricated names and placed them on high-traffic playlists~\cite{mbw2016fakeartists}.
+More recent reporting has further alleged that these practices were motivated by a desire to reduce royalty payments to working musicians and that the practice grew increasingly entangled with AI-generated music~\cite{pelly2025ghosts}, claims that Spotify has consistently denied.
+Regardless of whether these claims are ultimately substantiated, such practices are feasible and could remain undetected for years---highlighting the need for transparency and accountability.
 
-\subsection{Democratic Access and Broader Impact}
-Existing visualization approaches often remain confined to academic papers or specialized prototypes, making it inaccessible to general users.
-By building a public, web-based platform based on a corpus of user-generated playlists, we aim to contribute to the broader movement for algorithmic transparency and accountability.
-This work serves multiple constituencies:
-casual listeners gain exploratory tools for music discovery; artists a view of where their work sits within the space that distributes it; educators can use the platform to teach algorithmic concepts; and researchers and journalists a view on systems that are otherwise studied only from the outside.
+Unlike textual explanations, spatial visualization offers qualitatively different insight; encoding the complete continuous structure underlying recommendations, users can identify clusters, detect outliers, and assess whether this experience aligns with their own understanding of musical relationships.
 
 \section{Related Work}
 
 \subsection{Algorithmic Recommendation and Diversity}
 Research on recommendation systems has demonstrated their significant influence on consumption patterns.
-Anderson et al.\ \cite{anderson2020algorithmic} analyzed how Spotify's recommendation algorithms affect listening diversity, revealing that algorithmic curation can both expand and constrain musical exposure.
+Anderson et al.~\cite{anderson2020algorithmic} analyzed how Spotify's recommendation algorithms affect listening diversity, revealing that algorithmic curation can both expand and constrain musical exposure.
 However, their analysis focused on aggregate platform-level effects rather than providing individual users with tools to understand these mechanisms---a gap our approach aims to address.
 
 \subsection{Interactive Music Maps}
 Two long-running projects established the idea of music as a navigable map and are the closest predecessors to our work:
 
-Marek Gibney's \emph{Music-Map}~\cite{musicmap}, part of the Gnod (Global Network of Discovery) project and online since 2005, renders an artist as an animated text cloud in which proximity reflects how often listeners associate two artists; clicking a name re-centers the map on it. Its positions are derived not from audio or playlists but from explicit crowdsourced preferences collected through the sibling tool Gnoosic, which asks users to name multiple artists they like together~\cite{gibney2026pc}.
+Marek Gibney's \emph{Music-Map}~\cite{musicmap}, part of the Gnod (Global Network of Discovery) project and online since 2005, renders an artist as an animated text cloud in which proximity reflects how often listeners associated two artists; clicking a name re-centers the map on it. Its positions are derived not from audio or playlists but from explicit crowdsourced preferences collected through the sibling tool Gnoosic, which asks users to name multiple artists they like together~\cite{gibney2026pc}.
 
 Glenn McDonald's \emph{Every Noise at Once}~\cite{everynoise}, created in 2013 at The Echo Nest and later maintained within Spotify, instead maps the genre space:
-roughly six thousand algorithmically derived genres are placed in a readability-adjusted scatter plot whose axes correspond to aggregate audio characteristics (organic versus mechanical, dense versus spiky). The site has not been updated since its creator was laid off from Spotify in late 2023.
+roughly six thousand algorithmically derived genres are placed in a readability-adjusted scatter plot whose axes correspond to aggregated audio characteristics. The site has not been updated since its creator was laid off from Spotify in late 2023.
 
 \subsection{Web-Based Embedding Visualizations} 
 A particularly relevant non-music precedent is Sey Min's \emph{Climate Change Impact Filter}, developed for Google Arts \& Culture Lab~\cite{google_impactfilter}. 
@@ -145,53 +137,28 @@ The project visualizes a large collection of climate-related images interactivel
 Beyond conceptual alignment, it also served as a direct reference point for the frontend architecture, which was subsequently adapted and extended for this project.
 
 \section{Architectural Goals}
-
-\subsection{Scalability}
-The system is designed to handle datasets ranging from thousands to millions of tracks
-without architectural changes. HDBSCAN for example is employed because it requires no predefined
-number of clusters, allowing the pipeline to scale to arbitrarily sized datasets.
-
-\subsection{Performance}
-All serving-layer queries must support interactive use. This is achieved through 
-an HNSW index for approximate nearest-neighbor search, GIN indices for full-text search, 
-and a viewport-based bounding box endpoint that limits the number of tracks loaded to the visible map region.
-
-\subsection{Interactive Responsiveness}
-The frontend is implemented as a Single-Page Application, avoiding full page reloads. 
-Combined with the bounding box endpoint, only the tracks currently visible in the viewport are fetched, 
-enabling smooth panning and zooming over large datasets.
-
-\subsection{Deployability}
-All components are containerized and orchestrated via Docker Compose. Both pipelines execute automatically 
-on first deployment and use a done-flag mechanism to prevent redundant recomputation on restart.
-
-\subsection{Memory Efficiency}
-The data ingestion pipeline uses a memory-mapped file parser, keeping memory consumption independent of dataset 
-size and enabling processing of large datasets on resource-constrained infrastructure.
-
-\subsection{Maintainability}
-A strict layered architecture separates the presentation tier (frontend SPA), application tier (REST API, pipelines),
- and data tier (PostgreSQL). Clear interface boundaries between layers---REST endpoints between frontend and backend,
-  SQLAlchemy as the database abstraction---allow each component to be developed, tested, and replaced independently.
-
-
+The design is governed by five goals.
+\textit{Scalability}: The system handles datasets from thousands to millions of tracks without architectural changes; algorithm choices avoid parameters that require manual tuning at scale.
+\textit{Performance \& Responsiveness}: All serving-layer queries are designed for interactive use, combining indexed vector and full-text search with viewport-based data loading.
+\textit{Deployability}: All components are containerized via Docker Compose, and pipelines prevent redundant recomputation.
+\textit{Maintainability}: A strict three-tier separation (presentation, application, data) with REST and SQLAlchemy boundaries allows each component to be developed and replaced independently.
+\textit{Cost Efficiency}: As a non-commercial project, recurring cost must stay low. The design favors precomputation that produces immutable static artifacts, which can then be served almost entirely from a \ac{cdn} rather than from always-on compute.
 
 \section{Architecture}
-
 \subsection{Overall}
 The system follows the classic three-tier separation, augmented by a set of offline batch pipelines:
 a static application that renders the map in-browser, streaming the precomputed map tiles and album-cover atlases, as the \emph{presentation tier}; a FastAPI service that answers queries that require live computation---full-text search and embedding-similarity lookup---as the \emph{application tier}; and lastly, the \emph{data tier}, a PostgreSQL database extended with pgvector, providing both full-text and vector indices.
 
 In addition, three pipelines run at deployment, making all compute-heavy parts a run-once job:
-the \emph{track pipeline}, which learns the embedding and projects it to two dimensions; the \emph{regions pipeline}, which clusters and labels the resulting map; and the \emph{tiling pipeline}, which turns the computed coordinates into immutable static tiles.
+the \emph{track pipeline}, which learns the embedding and projects it to two dimensions; the \emph{regions pipeline}, which clusters and labels the resulting map; and the \emph{frontend pipeline}, which turns the computed coordinates into immutable static tiles.
 
 \subsection{Presentation Tier}
-Using \texttt{three.js} over WebGL, we draw each track in the map as its album cover, since this is arguably the visual language listeners use to recognize music, enabling the possibility of familiar releases acting as landmarks.
+Using \texttt{Three.js} over WebGL, we draw each track in the map as its album cover, since this is arguably the visual language listeners use to recognize music, enabling the possibility of familiar releases acting as landmarks.
 The user can then intuitively navigate the map by panning, zooming, and pinching.
 Hovering a cover surfaces a label with the track and artist, while clicking it opens the track in the listener's preferred streaming service, which is chosen on the first visit.
 
 \subsubsection{Tiling and Spatial Indexing}
-Since displaying 1M+ album covers at once is neither legible nor renderable, the client must show only a representative subset at each zoom level.
+Since displaying more than a million album covers at once is neither legible nor renderable, the client must show only a representative subset at each zoom level.
 Track density (\ref{fig:umap_density}) and popularity (\ref{fig:umap_popularity}) are both non-uniform, so selecting by either alone would underrepresent sparse or less popular regions at coarse zooms.
 We therefore use an adaptive, popularity-weighted quadtree that selects covers by local density while still favoring popular tracks.
 
@@ -207,7 +174,7 @@ We therefore use an adaptive, popularity-weighted quadtree that selects covers b
         \caption{avg. popularity}
         \label{fig:umap_popularity}
     \end{subfigure}
-    \caption{UMAP projection, showing non-uniform track density and popularity.}
+    \caption{UMAP projection non-uniformity}
 \end{figure}
 
 Each tile covers a rectangular region of the map and contains a fixed $n \times n$ occupancy grid.
@@ -323,12 +290,12 @@ For each track, we store the first zoom level at which it is assigned as its \te
 
         \end{tikzpicture}
     }%
-    \caption{Popularity-weighted quadtree assignment. Tracks colliding in an occupancy-grid cell (shaded) descend from the parent tile into child tiles.}
+    \caption{Popularity-weighted quadtree assignment}
 \end{figure}
 
 \subsubsection{Cover Atlases and Hilbert Ordering}
 Every cover is downscaled to a fixed cell size and packed into large WebP texture atlases rather than fetched individually, making it possible to draw a large set of covers from a few GPU textures.
-To exploit spatial locality, covers are packed in Hilbert-curve order within each zoom level~\cite{notdot_spatial}, which maps nearby tiles to nearby positions along a single 1D sequence, so covers that are visible together on screen tend to land in the same atlas.
+To exploit spatial locality, covers are packed in Hilbert-curve order within each zoom level~\cite{notdot_spatial}, which maps nearby tiles to nearby positions along a single one-dimensional sequence, so covers that are visible together on screen tend to land in the same atlas.
 
 \subsubsection{Client-Side Streaming and Rendering}
 A \texttt{manifest.json} describes the tile grid, the atlas geometry, and the coordinate bounds.
@@ -376,7 +343,7 @@ The whole REST API implementation runs in a dedicated Docker container using the
             \toprule
             \textbf{Method} & \textbf{Path}           & \textbf{Description}                        \\
             \midrule
-            GET             & /search                 & Fulltext search for tracks and artists      \\
+            GET             & /search                 & Full-text search for tracks and artists      \\
             GET             & /neighbors/\{id\}       & Get similar tracks via embedding similarity \\
             GET             & /health                 & Health check for the container              \\
             \bottomrule
@@ -384,50 +351,22 @@ The whole REST API implementation runs in a dedicated Docker container using the
     }%
 \end{table}
 
-
-\begin{figure}[htbp]
-    \centering
-    \scalebox{0.7}{%
-        \begin{sequencediagram}
-
-            \newthread{client}{\large Client}
-            \newinst[1.0]{api}{\large FastAPI}
-            \newinst[1.0]{val}{\large Pydantic}
-            \newinst[0.1]{db}{\large SQLAlchemy}
-            \newinst[0.1]{pg}{\large PostgreSQL}
-
-            \begin{call}{client}{HTTP Request}{api}{HTTP Response}
-                \begin{call}{api}{TrackResponse()}{val}{returns object}
-                \end{call}
-                \begin{call}{api}{fulltext\_search()}{db}{result}
-                    \begin{call}{db}{SQL}{pg}{result}
-                    \end{call}
-                \end{call}
-            \end{call}
-        \end{sequencediagram}
-    }%
-    \caption{REST API Request Flow}
-    \label{fig:sequence}
-\end{figure}
-
-\newpage
-
 \subsubsection{Data Processing Pipelines}
-The data processing consists of two sequential pipelines, both written in Python and designed to run once during initial deployment.
-The \textit{track pipeline} downloads the dataset, generates embeddings, and stores tracks with their 2D coordinates in the database.
+The \emph{application tier} data processing consists of two sequential pipelines, both Python-based and designed to run as a one-off job during initial deployment.
+The \textit{track pipeline} downloads the dataset, generates embeddings, and stores tracks with their two-dimensional coordinates in the database.
 The \textit{regions pipeline} then reads those coordinates from the database, identifies musical regions via clustering, and writes the results back.
 Both pipelines run in the same Docker container using the \texttt{python:3.12-slim-trixie} image, along with a done-flag mechanism to prevent redundant recomputation on restart.
 
 The dataset is managed via Kaggle and pulled automatically on first deployment.
-Although the Spotify's Million Playlist Dataset~\cite{spotify_million} was used during early development, the following describes a self-curated version.
+Although Spotify's Million Playlist Dataset~\cite{spotify_million} was used during early development, the final system uses a self-curated version consisting of almost 50 million playlists with over 3 billion total track occurrences, spanning over 25 million unique \ac{isrc} identifiers, with data collected up to May 2026.
 
 \paragraph{Track Pipeline}
 After downloading, the dataset is read with a self-written binary parser.
 To keep memory usage independent of dataset size, the parser uses a memory-mapped file instead of loading the entire file into RAM.
-The parsed data is then directly preprocessed and used to train Gensim's Word2Vec embedding model sequentially over the playlist data.
+The parsed data is then directly preprocessed and used to train Gensim's Word2Vec~\cite{mikolov2013word2vec} embedding model sequentially over the playlist data.
 
-A subset of these embeddings is then used to train the UMAP dimensionality reducer.
-The trained model is applied to all embedded vectors to obtain 2D coordinates for each track, which are subsequently stored in the database and served as the basis for the music map.
+A subset of these embeddings is then used to train the UMAP~\cite{mcinnes2018umap} dimensionality reducer ($n\_components{=}2$, $metric{=}cosine$), fitted on a random sample of 100 thousand vectors and then applied to the full set.
+The resulting coordinates for each track are stored in the database and served as the basis for the map.
 
 \paragraph{Regions Pipeline}
 
@@ -480,13 +419,13 @@ The trained model is applied to all embedded vectors to obtain 2D coordinates fo
     \label{fig:pipeline}
 \end{figure}
 
-After the track pipeline completes, the regions pipeline processes the computed 2D coordinates to identify and label musical regions on the map.
+After the track pipeline completes, the regions pipeline processes the computed coordinates to identify and label musical regions on the map.
 It loads all track coordinates from the database and applies HDBSCAN~\cite{campello2013density}, a density-based clustering algorithm that does not require specifying the number of clusters in advance.
-Points that HDBSCAN handles as noise points are reassigned to their nearest cluster via KNN classification, ensuring full map coverage.
+Both key parameters scale adaptively with the track count $n$: $min\_cluster\_size = \max(50,\lfloor n/200 \rfloor)$ and $min\_samples = \max(5, \lfloor n/2000 \rfloor)$, so the algorithm self-calibrates as the dataset grows.
+Points that HDBSCAN marks as noise points are reassigned to their nearest cluster via \ac{knn} classification, ensuring full map coverage.
 
-Cluster labels are derived from playlist names using a TF-IDF-inspired scoring approach:
-extracting words from playlist titles, filtering them against a stopword list, and scoring them by their frequency within a cluster relative to their frequency across all clusters.
-This surfaces the very vocabulary listeners themselves use to their describe musical taste.
+Cluster labels are derived from playlist names using a TF-IDF-inspired scoring approach, which works by extracting words from playlist titles, filtering them against a stopword list, and scoring them by their frequency within a cluster relative to their frequency across all clusters.
+This surfaces the very vocabulary listeners themselves use to describe their musical taste.
 For each region, a centroid and a median popularity score are computed and stored in the database.
 
 The algorithm scales with the amount of available data: 
@@ -496,31 +435,28 @@ with more tracks and playlists, cluster boundaries become more distinct and regi
     \centering
     \begin{subfigure}[b]{0.48\columnwidth}
         \includegraphics[width=\textwidth]{./graphics/musicspace_clusters_100k.pdf}
-        \caption{100,000 songs}
+        \caption{100,000 tracks}
         \label{fig:regions_small}
     \end{subfigure}
     \hfill
     \begin{subfigure}[b]{0.48\columnwidth}
         \includegraphics[width=\textwidth]{./graphics/musicspace_clusters_300k.pdf}
-        \caption{300,000 songs}
+        \caption{300,000 tracks}
         \label{fig:regions_full}
     \end{subfigure}
-    \caption{Region clustering with 100 thousand songs (left) vs.\ 300 thousand (right).}
+    \caption{More data improves clustering}
 \end{figure}
 
-
-
-
 \subsubsection{Data Tier}
-The data tier uses PostgreSQL extended with pgvector, which adds native support for high-dimensional vector types and approximate nearest-neighbor search, deployed via the \texttt{pgvector:pg17} Docker image.
-The schema is normalized to Third Normal Form (3NF):
-albums, artists, tracks and regions are stored in separate tables linked by foreign keys.
+The data tier uses PostgreSQL extended with pgvector, which adds native support for high-dimensional vector types and approximate nearest-neighbor search, deployed via the \texttt{pgvector/pgvector:pg17} Docker image.
+The schema is normalized to \ac{3nf}:
+albums, artists, tracks, and regions are stored in separate tables linked by foreign keys.
 
-ISRC-based deduplication is handled via a \texttt{track\_aliases} table:
-if two Spotify URIs share the same ISRC recording identifier, only the first-seen track is stored as the canonical entry and duplicates are stored as aliases pointing to it.
+\ac{isrc}-based deduplication is handled via a \texttt{track\_aliases} table:
+if two tracks share the same \ac{isrc} recording identifier, only the first-seen track is stored as the canonical entry and duplicates are stored as aliases pointing to it.
 
 Full-text search is supported via GIN indices over track and artist names using PostgreSQL's built-in \texttt{tsvector}.
-Vector similarity search for the \texttt{/neighbors} endpoint uses an HNSW index ($m{=}16$, $\mathit{ef\_construction}{=}64$) with cosine distance, provided by pgvector.
+Vector similarity search for the \texttt{/neighbors} endpoint uses an HNSW index~\cite{malkov2020hnsw} ($m{=}16$, $\mathit{ef\_construction}{=}64$) with cosine distance, provided by pgvector.
 
 \begin{figure}[htbp]
     \centering
@@ -532,7 +468,7 @@ Vector similarity search for the \texttt{/neighbors} endpoint uses an HNSW index
 
 \subsection{Infrastructure and Deployment}
 \subsubsection{Static Assets and Cloudflare}
-The \emph{tiling pipeline} synchronizes its output (the tile JSONs, the cover atlases, and the manifest) to a Cloudflare R2 object storage with rclone. From there, a Cloudflare worker serves all static artifacts directly from R2 with aggressive caching, while requests under \texttt{/api/} are passed through to the origin, keeping virtually all traffic on the CDN and off the origin host.
+The \emph{tiling pipeline} synchronizes its output (the tile JSONs, the cover atlases, and the manifest) to a Cloudflare R2 object storage with rclone. From there, a Cloudflare worker serves all static artifacts directly from R2 with aggressive caching, while requests under \texttt{/api/} are passed through to the origin, keeping virtually all traffic on the \ac{cdn} and off the origin host.
 
 \begin{figure}[htbp]
     \centering
@@ -567,151 +503,114 @@ The \emph{tiling pipeline} synchronizes its output (the tile JSONs, the cover at
 \end{figure}
 
 \subsubsection{Origin Infrastructure and VPS Configuration}
-The dynamic component of the application is managed on a VPS operated by Hetzner, which functions as the origin behind the Cloudflare-based delivery and routing layer.
-The origin host is responsible for managing the containerized backend services, which include the nginx reverse proxy, the FastAPI application, and the PostgreSQL database augmented with pgvector.
-It has been determined that static artifacts generated by the \emph{tiling pipeline} are not served directly from the VPS during normal operation.
-Rather, said artifacts are synchronized to Cloudflare R2 and delivered through a Cloudflare Worker.
-Consequently, the origin primarily handles API requests, while high-volume static asset traffic is offloaded to the CDN layer.
+The dynamic component of the application is managed on a Hetzner \ac{vps}, which functions as the origin behind the Cloudflare routing layer; it handles only API requests while high-volume static asset traffic is offloaded to the \ac{cdn}.
 
-The server configuration follows a least-privilege deployment model.
-The three Unix users are distinguished by their operational role:
-an administrative user for maintenance tasks, a restricted deployment user for automated deployments, and the root account for initial setup and emergency administration only.
-The deployment user is accessed through SSH key authentication from the CI/CD workflow and is not intended for interactive administration.
-Secure Shell (SSH) access is fortified through the implementation of several security measures.
-Primarily, password authentication and direct root login are disabled, thereby enhancing the system's security.
-Additionally, public-key authentication remains enabled, ensuring a robust authentication process.
-Initially, we permitted SSH access exclusively via IPv6.
-It is imperative to note that standard GitHub-hosted runners should not be treated as reliably IPv6-capable for SSH deployment.
-GitHub documents that Ubuntu/Windows hosted runners are hosted in Azure, use dynamic IP ranges, and recommend larger runners with static IP ranges or self-hosted runners when networking control matters~\cite{githubHostedRunners}.
-It does not document standard hosted runners as having guaranteed outbound IPv6 connectivity.
-Therefore, it was necessary to enable IPv4 as well.
-Inbound network access is further constrained by the host firewall,
-which exposes only the ports required for SSH administration and HTTPS traffic.
+The server configuration follows a least-privilege model.
+Three Unix users are separated by role: an administrative user for maintenance, a restricted deployment user for CI/CD automation, and root for initial setup and emergencies only.
+SSH is hardened by disabling password authentication and direct root login; the deployment user authenticates exclusively via key pairs.
+Standard GitHub-hosted runners do not guarantee outbound IPv6 connectivity~\cite{githubHostedRunners}, so IPv4 had to be enabled alongside the initial IPv6-only configuration.
+The host firewall exposes only the required SSH and HTTPS ports.
 
-A central design decision is that the deployment user is not granted unrestricted Docker access.
-Since the Docker daemon runs with root privileges and access to the Docker socket is effectively equivalent to host-level administrative control, Docker commands are executed only through a root-owned deployment script.
-The deployment user is allowed to invoke this script through a narrow sudoers rule, instead of being added to the Docker group.
-This measure ensures the continued functionality of the automated deployment path while concurrently reducing the privilege surface of the CI/CD identity.
+A central design decision is that the deployment user is not added to the Docker group.
+Since access to the Docker socket is effectively equivalent to root, Docker commands are executed only through a root-owned deployment script invoked via a narrow \texttt{sudoers} rule, limiting the privilege surface of the CI/CD identity.
 
 \subsubsection{CI/CD Pipeline}
-The Continuous Integration/Continuous Delivery (CI/CD) pipeline is designed to automate the processes of validation,
-image publication, and production deployment. Pull requests are known to initiate a series of processes,
-including linting, automated testing, and a build check. The objective of these processes is to guarantee
-that integration feedback is accessible prior to the merging of changes. Pushes to the main branch repeat the
-validation steps and additionally build and publish the container images to the GitHub Container Registry.
-Production deployment is restricted to manually triggered workflow runs or release events and is associated with
-a protected deployment environment. This mechanism enables the implementation of approval rules and
-environment-specific secrets to serve as gateways for production deployments. Presently, we opt for a more
-streamlined approach by omitting the use of deployment environments.
+The CI/CD pipeline automates validation, image publication, frontend asset publication, and production deployment.
+Pull requests trigger linting, tests, and a build check to ensure integration feedback before merge.
+Pushes to \texttt{main} additionally build and publish container images to the GitHub Container Registry and automatically deploy frontend assets.
+Production deployment to the \ac{vps} is restricted to manually triggered workflow runs or release events; currently, deployment environments are not enforced.
 
 \begin{figure}[htbp]
     \centering
-    \resizebox{\columnwidth}{!}{%
+    \scalebox{0.8}{%
         \begin{tikzpicture}[
-                cicdbox/.style={
-                    rectangle,
-                    draw,
-                    rounded corners=3pt,
-                    minimum width=8.5cm,
-                    minimum height=1.0cm,
-                    align=left,
-                    font=\small,
-                    fill=gray!15,
-                    inner xsep=8pt,
-                    inner ysep=6pt,
-                    text width=8.0cm
-                }
-            ]
-
-            \node[cicdbox] (pr) at (0, 0) {%
-                \texttt{pull\_request:}\\
-                \hspace*{1em}\texttt{lint + tests + build check}
-            };
-
-            \node[cicdbox] (main) at (0, -1.4) {%
-                \texttt{push to main:}\\
-                \hspace*{1em}\texttt{lint + tests + build + push images}
-            };
-
-            \node[cicdbox] (release) at (0, -2.8) {%
-                \texttt{workflow\_dispatch / release:}\\
-                \hspace*{1em}\texttt{deploy production after approval}
-            };
-
+                box/.style={rectangle, draw, rounded corners=3pt, minimum width=3.2cm, minimum height=0.9cm, align=center, font=\small, fill=gray!20},
+                arr/.style={-{Stealth}, thick}]
+            \node[box] (pr)      at (0,    0.0) {\texttt{pull\_request}};
+            \node[box] (main)    at (0,   -1.4) {\texttt{push to main}};
+            \node[box] (release) at (0,   -2.8) {\texttt{dispatch / release}};
+            \node[box] (lint1)   at (4.5,  0.0) {lint + tests\\+ build check};
+            \node[box] (lint2)   at (4.5, -1.4) {lint + tests\\+ build + push\\+ R2 sync};
+            \node[box] (deploy)  at (4.5, -2.8) {deploy production\\after approval};
+            \draw[arr] (pr)      -- (lint1);
+            \draw[arr] (main)    -- (lint2);
+            \draw[arr] (release) -- (deploy);
+            \node[font=\small\bfseries] at (0,   0.8) {Trigger};
+            \node[font=\small\bfseries] at (4.5, 0.8) {Steps};
         \end{tikzpicture}
     }%
     \caption{CI/CD pipeline strategy}
     \label{fig:cicd-strategy}
 \end{figure}
 
-The production workflow establishes a connection to the VPS via SSH, utilizing the restricted deployment identity.
-It synchronizes the deployment assets into a staging directory on the server and then starts the root-owned deployment script through systemd.
-The script retrieves the current container images, updates the Docker Compose stack, and refreshes the running services.
-This mechanism ensures that the deployment logic remains on the server,
-while the CI/CD workflow remains responsible for authentication, artifact transfer, and deployment initiation.
+The production workflow connects to the \ac{vps} via SSH using the restricted deployment identity, synchronizes assets to a staging directory, and starts the root-owned deployment script through systemd.
+This keeps all deployment logic server-side while the CI/CD workflow handles only authentication, artifact transfer, and initiation.
 
-To avoid occupying GitHub-hosted runner minutes during the course of long-running deployment steps,
-the deployment script is launched as a transient systemd unit with non-blocking execution.
-This design facilitates the return of the workflow once the deployment has been accepted by systemd,
-as opposed to waiting for the completion of all deployment steps.
-Consequently, the workflow result must be interpreted as ``deployment started'' rather than ``deployment succeeded.''
-The deployment script addresses this asynchronous behavior by writing logs to journald
-and to a persistent deployment log file, and by updating a status file that records the latest deployment result.
-This mechanism offers a lightweight operational feedback system that does not require the continuous activation
-of the CI runner throughout the entire deployment duration.
+To avoid tying up runner minutes on long-running deployment steps, the script runs as a non-blocking transient systemd unit---the workflow result therefore means ``deployment started,'' not ``deployment succeeded.''
+Operational feedback is instead provided through journald, a persistent log file, and a status file updated by the script on completion.
+
+\subsubsection{Testing and Quality Assurance}
+Automated quality assurance is integrated into the CI/CD pipeline and focuses on the backend and the frontend tiling pipeline.
+The former covers the database access layer, pipeline implementation, and service logic, whereas the latter validates the generation of static map artifacts, especially cover processing and tile creation.
+
+The test suite provides a baseline rather than full verification, with coverage reports at the time of writing showing approximately 62\% backend coverage and 69\% frontend pipeline coverage.
+CI additionally runs linting, coverage reporting, and Docker build checks, though end-to-end tests of the deployed system and browser-level tests of the custom map interface are not yet included.
 
 \subsubsection{Deployment Trade-offs}
 The chosen infrastructure favors reproducibility and operational simplicity over a fully managed platform-as-a-service deployment.
-Docker Compose is sufficient for the current single-host architecture and enables all major components
-to be deployed from versioned container images.
-Cloudflare R2, in conjunction with a worker-based routing layer, has been demonstrated to reduce the load on the
-origin host by serving static map artifacts directly from object storage.
-Concurrently, the asynchronous deployment mechanism introduces a less robust failure propagation process into the CI/CD pipeline.
-Specifically, failures that occur after the transient systemd unit has initiated are not
-systematically reflected as failed GitHub Actions jobs.
+Docker Compose is sufficient for the current single-host architecture and enables all major components to be deployed from versioned container images.
+Cloudflare R2, in conjunction with a worker-based routing layer, reduces the load on the origin host by serving static map artifacts directly from object storage.
+However, the asynchronous deployment mechanism introduces a gap in failure propagation within the CI/CD pipeline.
+Specifically, failures that occur after the transient systemd unit has initiated are not systematically reflected as failed GitHub Actions jobs.
 For this reason, deployment status inspection and log review remain part of the operational procedure.
 
 \section{Discussion}
-\subsection{Impediments}
-% friction frontend development
 
 \subsection{Limitations and Open Questions}
-\subsubsection{The Embedding Reflects Taste, Not Musical Structure}
-% playlists only represent taste of people, not deeper muscial structure, e.g. harmonic or rhythm
-\subsubsection{UMAP Projection Distorts Distance}
-% UMAP is not perfect, projection manipulates the visualization -> how exact is the visualizaion?
+\subsubsection{Reflecting Taste, Not Musical Similarity}
+A fundamental limitation of the presented approach is that the embedding
+space reflects listener taste rather than musical structure: playlist co-occurrence encodes
+cultural association, not harmonic or rhythmic similarity, which can produce
+clusters that are behaviorally cohesive but musically incoherent.
+Future work could address this by enriching the training data with
+metadata features such as tempo or key, achieving a representation that captures both 
+cultural and musical similarity.
 
-\subsubsection{Static Snapshot vs.\ Living Space}
-% only a static snapshot not a growing space -> new songs, albums etc.
+\subsubsection{UMAP Projection Distorts Distance}
+UMAP is a non-linear projection and does not preserve global distances
+faithfully: while local neighborhood structure tends to be retained,
+inter-cluster distances in the two-dimensional map are not directly comparable to
+distances in the original embedding space.
+Additionally, the reducer is fitted on a sampled subset of vectors rather
+than the full corpus, which may introduce further distortion in dense regions.
+How faithfully the visual layout represents the underlying similarity
+structure therefore remains to be validated.
+
+\subsubsection{A Static Snapshot}
+Since the map is derived from a fixed dataset, tracks released after the data collection period are not represented.
+Maintaining up-to-date coverage through continuous data sourcing would also be difficult, as it would require ongoing ingestion and integration of new releases.
+This limitation could, in principle, be alleviated by adopting a more interaction-driven data collection strategy, similar to Marek Gibney's Music-Map~\cite{musicmap}.
+In the current pipeline, however, even incremental updates are non-trivial, as they would require retraining the Word2Vec model, recomputing the UMAP projection, and regenerating the tile structure.
 
 \section{Conclusion}
-This paper presented \emph{musicspace}, a web-based platform that makes the embedding
-space underlying playlist-based music recommendation visually explorable.
-Starting from a corpus of playlist data, a Word2Vec model learns
-track co-occurrence structure, UMAP projects this into a 2D space, and
-HDBSCAN finds clusters, which are labeled by the vocabulary of the listeners themselves.
-A tile-based rendering pipeline with popularity-weighted quadtree selection and
-Hilbert-ordered cover atlases makes the full million-track map interactive in a browser
-without requiring any client-side installations.
+This paper presented \emph{musicspace}, a web-based application that makes the underlying structures of music recommendation systems visually explorable.
+Starting from a corpus of playlist data, a Word2Vec model learns track co-occurrence structure, UMAP projects this into a two-dimensional space, and HDBSCAN identifies clusters labeled using the vocabulary of listeners themselves.
+A tile-based rendering pipeline, combining popularity-weighted quadtree selection with a Hilbert-ordered cover atlas packing scheme, enables the map to remain interactive even at scale.
 
-The system demonstrates that algorithmic transparency does not require exposing
-mathematical internals---a spatial interface suffices to make the structure of a
-recommendation system perceptible to non-expert users.
-As discussed above, the map reflects listening behavior rather than musical content,
-and UMAP distortion together with the static nature of the dataset constrain
-how faithfully the visualization represents the underlying embedding space.
+\begin{figure}[htbp]
+    \centering
+    \scalebox{0.88}{%
+        \includegraphics[width=0.5\textwidth]{./graphics/musicspace-firefox-screenshot-white.png}
+    }%
+    \caption{\url{https://musicspace.mattisschulte.io/}}
+\end{figure}
 
-Future work could address these constraints by incorporating metadata embeddings
-alongside playlist co-occurrence and enabling incremental re-training so the map 
-reflects evolving listening culture.
-Beyond musicspace itself, the architecture---offline pipeline, tile-based serving,
-CDN delivery---offers a generalizable framework for making high-dimensional embeddings 
-accessible to non-expert users.
-
-
+The system demonstrates that algorithmic transparency does not require exposing complex mathematical internals, making the structure of a recommendation system perceptible to non-expert users.
+The map reflects listening behavior rather than musical similarity, while UMAP projection distortions and the dataset's static nature constrain how faithfully the visualization represents the underlying embedding space.
+Future work could address these limitations by incorporating metadata alongside playlist co-occurrence and by enabling incremental updates, allowing the map to better reflect evolving listening cultures.
 
 % ======== References =========
-\sloppy
+\nocite{musicspace_github}
 \printbibliography[notcategory=selfref]
 
 \end{document}
