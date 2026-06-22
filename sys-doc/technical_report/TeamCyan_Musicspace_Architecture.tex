@@ -514,10 +514,10 @@ A central design decision is that the deployment user is not added to the Docker
 Since access to the Docker socket is effectively equivalent to root, Docker commands are executed only through a root-owned deployment script invoked via a narrow \texttt{sudoers} rule, limiting the privilege surface of the CI/CD identity.
 
 \subsubsection{CI/CD Pipeline}
-The CI/CD pipeline automates validation, image publication, and production deployment.
+The CI/CD pipeline automates validation, image publication, frontend asset publication, and production deployment.
 Pull requests trigger linting, tests, and a build check to ensure integration feedback before merge.
-Pushes to main additionally build and publish container images to the GitHub Container Registry.
-Production deployment is restricted to manually triggered workflow runs or release events; currently, deployment environments are not enforced.
+Pushes to \texttt{main} additionally build and publish container images to the GitHub Container Registry and automatically deploy frontend assets.
+Production deployment to the \ac{vps} is restricted to manually triggered workflow runs or release events; currently, deployment environments are not enforced.
 
 \begin{figure}[htbp]
     \centering
@@ -529,7 +529,7 @@ Production deployment is restricted to manually triggered workflow runs or relea
             \node[box] (main)    at (0,   -1.4) {\texttt{push to main}};
             \node[box] (release) at (0,   -2.8) {\texttt{dispatch / release}};
             \node[box] (lint1)   at (4.5,  0.0) {lint + tests\\+ build check};
-            \node[box] (lint2)   at (4.5, -1.4) {lint + tests\\+ build + push};
+            \node[box] (lint2)   at (4.5, -1.4) {lint + tests\\+ build + push\\+ R2 sync};
             \node[box] (deploy)  at (4.5, -2.8) {deploy production\\after approval};
             \draw[arr] (pr)      -- (lint1);
             \draw[arr] (main)    -- (lint2);
