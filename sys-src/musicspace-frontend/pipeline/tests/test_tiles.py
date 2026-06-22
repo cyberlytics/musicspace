@@ -21,15 +21,24 @@ from tiles import (
 BOUNDS = (0.0, 0.0, 1.0, 1.0)
 
 
-def make_point(uri, x, y, pop, artwork="hash00", apple=None, name="n", artist="a",artist_count=1):
+def make_point(
+    uri, x, y, pop, artwork="hash00", apple=None, name="n", artist="a", artist_count=1
+):
     return {
-        "track_uri": uri, "apple": apple, "name": name, "artist": artist,
-        "artist_count": artist_count, "popularity": pop, "x": x, "y": y,
+        "track_uri": uri,
+        "apple": apple,
+        "name": name,
+        "artist": artist,
+        "artist_count": artist_count,
+        "popularity": pop,
+        "x": x,
+        "y": y,
         "artwork": artwork,
     }
 
 
 # ── Geom ──────────────────────────────────────────────────────────────────────
+
 
 def test_geom_geometry():
     g = Geom(atlas_cells=24, cell=128)
@@ -46,6 +55,7 @@ def test_geom_rejects_nonpositive():
 
 
 # ── hilbert / grid helpers ─────────────────────────────────────────────────────
+
 
 def test_hilbert_origin_is_zero():
     assert hilbert_d(4, 0, 0) == 0
@@ -64,6 +74,7 @@ def test_clamp_grid_index_bounds():
 
 
 # ── build_tiles ─────────────────────────────────────────────────────────────
+
 
 def test_every_point_lands_in_exactly_one_tile():
     pts = [make_point(f"t{i}", i / 50, (i * 7 % 50) / 50, i % 100) for i in range(200)]
@@ -88,6 +99,7 @@ def test_tile_cap_bounds_points_per_tile():
 
 # ── tile_depths ───────────────────────────────────────────────────────────────
 
+
 def test_tile_depths_map_every_track_to_its_tile_zoom():
     pts = [make_point(f"t{i}", i / 50, (i * 11 % 50) / 50, i % 100) for i in range(120)]
     tiles_map = build_tiles(pts, BOUNDS, tile_cap=64)
@@ -100,6 +112,7 @@ def test_tile_depths_map_every_track_to_its_tile_zoom():
 
 
 # ── assign_cells ──────────────────────────────────────────────────────────────
+
 
 def test_assign_cells_dedupes_shared_artwork_within_a_zoom():
     pts = [
@@ -118,11 +131,16 @@ def test_assign_cells_pads_to_atlas_boundary_between_zooms():
     tiles_map = build_tiles(pts, BOUNDS, tile_cap=1)
     _, cells = assign_cells(tiles_map, pts, geom)
     assert None in cells
-    starts = [i for i, c in enumerate(cells) if c is not None and (i == 0 or cells[i - 1] is None)]
+    starts = [
+        i
+        for i, c in enumerate(cells)
+        if c is not None and (i == 0 or cells[i - 1] is None)
+    ]
     assert all(i % geom.per_atlas == 0 for i in starts)
 
 
 # ── build_atlases ─────────────────────────────────────────────────────────────
+
 
 def seed_cover(cache_dir, h, size=128):
     p = cover_path(cache_dir, h)
@@ -158,11 +176,32 @@ def test_build_atlases_tolerates_missing_cover(tmp_path):
 
 # ── write_outputs ─────────────────────────────────────────────────────────────
 
+
 def test_write_outputs_produces_tiles_and_manifest(tmp_path):
     geom = Geom(2, 128)
     pts = [
-        make_point("trackA", 0.2, 0.2, 90, artwork="h1", apple=111, name="A", artist="X", artist_count=3),
-        make_point("trackB", 0.8, 0.8, 50, artwork="h2", apple=None, name="B", artist="Y", artist_count=1),
+        make_point(
+            "trackA",
+            0.2,
+            0.2,
+            90,
+            artwork="h1",
+            apple=111,
+            name="A",
+            artist="X",
+            artist_count=3,
+        ),
+        make_point(
+            "trackB",
+            0.8,
+            0.8,
+            50,
+            artwork="h2",
+            apple=None,
+            name="B",
+            artist="Y",
+            artist_count=1,
+        ),
     ]
     tiles_map = build_tiles(pts, BOUNDS, tile_cap=4)
     cover_cell, _ = assign_cells(tiles_map, pts, geom)

@@ -1,6 +1,3 @@
-import os
-import sys
-
 from main_pipeline import run as run_tracks
 from regions_pipeline import run as run_regions
 

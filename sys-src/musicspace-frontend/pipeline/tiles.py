@@ -39,8 +39,9 @@ class Geom:
 
 
 def write_json(path: Path, obj) -> None:
-    path.write_text(json.dumps(obj, ensure_ascii=False,
-                    separators=(",", ":")), encoding="utf-8")
+    path.write_text(
+        json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
 
 
 def hilbert_d(n: int, x: int, y: int) -> int:
@@ -82,8 +83,10 @@ def build_tiles(pts, bounds, tile_cap) -> dict[tuple[int, int, int], list[int]]:
         keep, overflow, occupied = [], [], set()
         for i in idxs:
             p = pts[i]
-            cell = (clamp_grid_index((p["x"] - ox) / tsx, grid_n),
-                    clamp_grid_index((p["y"] - oy) / tsy, grid_n))
+            cell = (
+                clamp_grid_index((p["x"] - ox) / tsx, grid_n),
+                clamp_grid_index((p["y"] - oy) / tsy, grid_n),
+            )
             if cell in occupied:
                 overflow.append(i)
             else:
@@ -131,7 +134,9 @@ def assign_cells(tiles, pts, geom: Geom):
             while cells and len(cells) % geom.per_atlas:
                 cells.append(None)
             current_z = z
-        for i in sorted(tiles[(z, tx, ty)], key=lambda i: pts[i]["popularity"], reverse=True):
+        for i in sorted(
+            tiles[(z, tx, ty)], key=lambda i: pts[i]["popularity"], reverse=True
+        ):
             key = (z, pts[i]["artwork"])
             if key not in cover_cell:
                 cover_cell[key] = len(cells)
@@ -143,7 +148,12 @@ def load_cover_image(path: Path, cell_size: int) -> Image.Image:
     with Image.open(path) as im:
         im = im.convert("RGB")
         if im.size != (cell_size, cell_size):
-            im = ImageOps.fit(im, (cell_size, cell_size), method=Image.Resampling.LANCZOS, centering=(0.5, 0.5))
+            im = ImageOps.fit(
+                im,
+                (cell_size, cell_size),
+                method=Image.Resampling.LANCZOS,
+                centering=(0.5, 0.5),
+            )
         return im
 
 
@@ -162,7 +172,9 @@ def build_atlases(cells, cache_dir: Path, out_dir: Path, geom: Geom) -> int:
             local = gid - start
             x, y = local % geom.per_row * geom.cell, local // geom.per_row * geom.cell
             try:
-                sheet.paste(load_cover_image(cover_path(cache_dir, artwork), geom.cell), (x, y))
+                sheet.paste(
+                    load_cover_image(cover_path(cache_dir, artwork), geom.cell), (x, y)
+                )
             except Exception as exc:
                 print(f"  {artwork}: {exc}")
         sheet.save(out_dir / f"atlas_{atlas_idx}.webp", quality=QUALITY, method=6)
@@ -170,7 +182,9 @@ def build_atlases(cells, cache_dir: Path, out_dir: Path, geom: Geom) -> int:
     return atlas_count
 
 
-def write_outputs(out: Path, tiles, pts, cover_cell, geom: Geom, atlas_count, bounds, tile_cap) -> int:
+def write_outputs(
+    out: Path, tiles, pts, cover_cell, geom: Geom, atlas_count, bounds, tile_cap
+) -> int:
     """Write one JSON file per tile plus manifest.json."""
     tile_dir = out / "tiles"
     tile_dir.mkdir(parents=True, exist_ok=True)
@@ -180,28 +194,44 @@ def write_outputs(out: Path, tiles, pts, cover_cell, geom: Geom, atlas_count, bo
         idxs = tiles[(z, tx, ty)]
         cell_ids = [cover_cell[(z, pts[i]["artwork"])] for i in idxs]
         atlas_ids = sorted({c // geom.per_atlas for c in cell_ids})
-        write_json(tile_dir / f"tile_{z}_{tx}_{ty}.json", {
-            "z": z, "x": tx, "y": ty, "atlases": atlas_ids,
-            "id": [pts[i]["track_uri"] for i in idxs],
-            "apple": [pts[i]["apple"] for i in idxs],
-            "name": [pts[i]["name"] for i in idxs],
-            "artist": [pts[i]["artist"] for i in idxs],
-            "extra": [max(pts[i]["artist_count"] - 1, 0) for i in idxs],
-            "px": [round(pts[i]["x"], 5) for i in idxs],
-            "py": [round(pts[i]["y"], 5) for i in idxs],
-            "pop": [pts[i]["popularity"] for i in idxs],
-            "cell": cell_ids,
-        })
-        index.append({"z": z, "x": tx, "y": ty, "count": len(idxs), "atlases": atlas_ids})
+        write_json(
+            tile_dir / f"tile_{z}_{tx}_{ty}.json",
+            {
+                "z": z,
+                "x": tx,
+                "y": ty,
+                "atlases": atlas_ids,
+                "id": [pts[i]["track_uri"] for i in idxs],
+                "apple": [pts[i]["apple"] for i in idxs],
+                "name": [pts[i]["name"] for i in idxs],
+                "artist": [pts[i]["artist"] for i in idxs],
+                "extra": [max(pts[i]["artist_count"] - 1, 0) for i in idxs],
+                "px": [round(pts[i]["x"], 5) for i in idxs],
+                "py": [round(pts[i]["y"], 5) for i in idxs],
+                "pop": [pts[i]["popularity"] for i in idxs],
+                "cell": cell_ids,
+            },
+        )
+        index.append(
+            {"z": z, "x": tx, "y": ty, "count": len(idxs), "atlases": atlas_ids}
+        )
 
-    write_json(out / "manifest.json", {
-        "cover_count": len(cover_cell),
-        "atlas": {"size": geom.size, "cell": geom.cell, "cells_per_row": geom.per_row,
-                  "cells_per_atlas": geom.per_atlas, "count": atlas_count},
-        "bounds": list(bounds),
-        "max_z": max((z for z, _, _ in tiles), default=0),
-        "max_popularity": max((p["popularity"] for p in pts), default=0),
-        "tile_cap": tile_cap,
-        "tiles": index,
-    })
+    write_json(
+        out / "manifest.json",
+        {
+            "cover_count": len(cover_cell),
+            "atlas": {
+                "size": geom.size,
+                "cell": geom.cell,
+                "cells_per_row": geom.per_row,
+                "cells_per_atlas": geom.per_atlas,
+                "count": atlas_count,
+            },
+            "bounds": list(bounds),
+            "max_z": max((z for z, _, _ in tiles), default=0),
+            "max_popularity": max((p["popularity"] for p in pts), default=0),
+            "tile_cap": tile_cap,
+            "tiles": index,
+        },
+    )
     return len(index)

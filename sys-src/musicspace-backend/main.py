@@ -16,7 +16,9 @@ def search_song(q: str, db: Session = Depends(get_db)):
 
 
 @app.get("/neighbors/{id}", response_model=list[schemas.TrackResponse])
-def get_similar(id: str, limit: int = Query(10, ge=1, le=200), db: Session = Depends(get_db)):
+def get_similar(
+    id: str, limit: int = Query(10, ge=1, le=200), db: Session = Depends(get_db)
+):
     """
     RestAPI for Similarity Search
     """

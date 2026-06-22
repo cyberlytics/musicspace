@@ -16,6 +16,7 @@ class TrackResponse(BaseModel):
     """
     Structure of the response for track endpoints
     """
+
     track_uri: str
     track_uri_apple: int | None = None
     track_name: str
@@ -31,6 +32,7 @@ class TrackInsert(BaseModel):
     """
     Structure of the Insertion of new Track
     """
+
     track_uri: str
     track_uri_apple: int | None = None
     isrc: str

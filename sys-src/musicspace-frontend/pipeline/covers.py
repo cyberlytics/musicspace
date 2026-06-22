@@ -40,8 +40,7 @@ def fetch_one(h, cache_dir, size, retries=4) -> str:
             try:
                 img = Image.open(io.BytesIO(r.content)).convert("RGB")
                 tmp = path.with_suffix(".jpg.tmp")
-                img.resize((size, size), Image.LANCZOS).save(
-                    tmp, "JPEG", quality=85)
+                img.resize((size, size), Image.LANCZOS).save(tmp, "JPEG", quality=85)
                 os.replace(tmp, path)
                 return "ok"
             except Exception:
@@ -54,7 +53,9 @@ def fetch_one(h, cache_dir, size, retries=4) -> str:
     return "too-many-retries"
 
 
-def fetch_all(hashes: Iterable[str], cache_dir, size=128, workers=16, log_every=25000) -> dict[str, int]:
+def fetch_all(
+    hashes: Iterable[str], cache_dir, size=128, workers=16, log_every=25000
+) -> dict[str, int]:
     """Fetch every hash concurrently; return status counts."""
     hashes = {h for h in hashes if h}
     os.makedirs(cache_dir, exist_ok=True)

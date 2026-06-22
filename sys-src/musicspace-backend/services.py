@@ -8,35 +8,48 @@ def insert_tracks_batch(db: Session, tracks: list[TrackInsert]):
         return
 
     # albums
-    db.execute(text("""
+    db.execute(
+        text("""
         INSERT INTO albums (album_uri, album_name, artwork_hash)
         VALUES (:album_uri, :album_name, :artwork_hash)
         ON CONFLICT (album_uri) DO NOTHING
-    """), [t.album.model_dump() for t in tracks])
+    """),
+        [t.album.model_dump() for t in tracks],
+    )
 
-    # tracks -> ON CONFLICT DO NOTHING (isrc) 
-    db.execute(text("""
+    # tracks -> ON CONFLICT DO NOTHING (isrc)
+    db.execute(
+        text("""
         INSERT INTO tracks (track_uri, track_uri_apple, isrc, track_name, album_uri, popularity, x_coord, y_coord, embedding)
         VALUES (:track_uri, :track_uri_apple, :isrc, :track_name, :album_uri, :popularity, :x_coord, :y_coord, :embedding)
         ON CONFLICT (isrc) DO NOTHING
-    """), [{
-        "track_uri":       t.track_uri,
-        "track_uri_apple": t.track_uri_apple,
-        "isrc":            t.isrc,
-        "track_name":      t.track_name,
-        "album_uri":       t.album.album_uri,
-        "popularity":      t.popularity,
-        "x_coord":         t.x_coord,
-        "y_coord":         t.y_coord,
-        "embedding":       "[" + ",".join(map(str, t.embedding)) + "]",
-    } for t in tracks])
+    """),
+        [
+            {
+                "track_uri": t.track_uri,
+                "track_uri_apple": t.track_uri_apple,
+                "isrc": t.isrc,
+                "track_name": t.track_name,
+                "album_uri": t.album.album_uri,
+                "popularity": t.popularity,
+                "x_coord": t.x_coord,
+                "y_coord": t.y_coord,
+                "embedding": "[" + ",".join(map(str, t.embedding)) + "]",
+            }
+            for t in tracks
+        ],
+    )
 
     # search first imported URIs
     isrcs = [t.isrc for t in tracks]
-    rows = db.execute(
-        text("SELECT isrc, track_uri FROM tracks WHERE isrc = ANY(:isrcs)"),
-        {"isrcs": isrcs}
-    ).mappings().all()
+    rows = (
+        db.execute(
+            text("SELECT isrc, track_uri FROM tracks WHERE isrc = ANY(:isrcs)"),
+            {"isrcs": isrcs},
+        )
+        .mappings()
+        .all()
+    )
     isrc_to_canonical = {r["isrc"]: r["track_uri"] for r in rows}
 
     # aliases for duplicates
@@ -46,11 +59,14 @@ def insert_tracks_batch(db: Session, tracks: list[TrackInsert]):
         if t.isrc in isrc_to_canonical and isrc_to_canonical[t.isrc] != t.track_uri
     ]
     if aliases:
-        db.execute(text("""
+        db.execute(
+            text("""
             INSERT INTO track_aliases (alias_uri, track_uri)
             VALUES (:alias_uri, :track_uri)
             ON CONFLICT DO NOTHING
-        """), aliases)
+        """),
+            aliases,
+        )
 
     # artists and track_artists (for first imported tracks)
     artists, track_artists = [], []
@@ -59,74 +75,105 @@ def insert_tracks_batch(db: Session, tracks: list[TrackInsert]):
             continue
         for i, a in enumerate(t.artists):
             artists.append(a.model_dump())
-            track_artists.append({"track_uri": t.track_uri, "artist_uri": a.artist_uri, "position": i})
+            track_artists.append(
+                {"track_uri": t.track_uri, "artist_uri": a.artist_uri, "position": i}
+            )
 
     if artists:
-        db.execute(text("""
+        db.execute(
+            text("""
             INSERT INTO artists (artist_uri, artist_name)
             VALUES (:artist_uri, :artist_name)
             ON CONFLICT (artist_uri) DO NOTHING
-        """), artists)
+        """),
+            artists,
+        )
     if track_artists:
-        db.execute(text("""
+        db.execute(
+            text("""
             INSERT INTO track_artists (track_uri, artist_uri, position)
             VALUES (:track_uri, :artist_uri, :position)
             ON CONFLICT DO NOTHING
-        """), track_artists)
+        """),
+            track_artists,
+        )
 
 
 def insert_track(db: Session, track: TrackInsert):
     # album
-    db.execute(text("""
+    db.execute(
+        text("""
         INSERT INTO albums (album_uri, album_name, artwork_hash)
         VALUES (:album_uri, :album_name, :artwork_hash)
         ON CONFLICT (album_uri) DO NOTHING
-    """), track.album.model_dump())
+    """),
+        track.album.model_dump(),
+    )
 
     # check if track already exists
-    existing = db.execute(
-        text("SELECT track_uri FROM tracks WHERE isrc = :isrc"),
-        {"isrc": track.isrc}
-    ).mappings().first()
+    existing = (
+        db.execute(
+            text("SELECT track_uri FROM tracks WHERE isrc = :isrc"),
+            {"isrc": track.isrc},
+        )
+        .mappings()
+        .first()
+    )
 
     # imported as alias
     if existing:
-        db.execute(text("""
+        db.execute(
+            text("""
             INSERT INTO track_aliases (alias_uri, track_uri)
             VALUES (:alias_uri, :track_uri)
             ON CONFLICT DO NOTHING
-        """), {"alias_uri": track.track_uri, "track_uri": existing["track_uri"]})
+        """),
+            {"alias_uri": track.track_uri, "track_uri": existing["track_uri"]},
+        )
         return
 
     # first import
-    db.execute(text("""
+    db.execute(
+        text("""
         INSERT INTO tracks (track_uri, track_uri_apple, isrc, track_name, album_uri, popularity, x_coord, y_coord, embedding)
         VALUES (:track_uri, :track_uri_apple, :isrc, :track_name, :album_uri, :popularity, :x_coord, :y_coord, :embedding)
         ON CONFLICT DO NOTHING
-    """), {
-        "track_uri":       track.track_uri,
-        "track_uri_apple": track.track_uri_apple,
-        "isrc":            track.isrc,
-        "track_name":      track.track_name,
-        "album_uri":       track.album.album_uri,
-        "popularity":      track.popularity,
-        "x_coord":         track.x_coord,
-        "y_coord":         track.y_coord,
-        "embedding":       "[" + ",".join(map(str, track.embedding)) + "]",
-    })
+    """),
+        {
+            "track_uri": track.track_uri,
+            "track_uri_apple": track.track_uri_apple,
+            "isrc": track.isrc,
+            "track_name": track.track_name,
+            "album_uri": track.album.album_uri,
+            "popularity": track.popularity,
+            "x_coord": track.x_coord,
+            "y_coord": track.y_coord,
+            "embedding": "[" + ",".join(map(str, track.embedding)) + "]",
+        },
+    )
 
     # artists
     for artist in track.artists:
-        db.execute(text("""
+        db.execute(
+            text("""
             INSERT INTO artists (artist_uri, artist_name)
             VALUES (:artist_uri, :artist_name)
             ON CONFLICT (artist_uri) DO NOTHING
-        """), artist.model_dump())
-        db.execute(text("""
+        """),
+            artist.model_dump(),
+        )
+        db.execute(
+            text("""
             INSERT INTO track_artists (track_uri, artist_uri, position)
             VALUES (:track_uri, :artist_uri, :position)
             ON CONFLICT DO NOTHING
-        """), {"track_uri": track.track_uri, "artist_uri": artist.artist_uri, "position": position})
+        """),
+            {
+                "track_uri": track.track_uri,
+                "artist_uri": artist.artist_uri,
+                "position": position,
+            },
+        )
 
 
 def fulltext_search(db: Session, query: str):
@@ -162,7 +209,7 @@ def fulltext_search(db: Session, query: str):
             ORDER BY rank DESC, popularity DESC
             LIMIT 1
         """),
-        {"query": query}
+        {"query": query},
     )
     return result.mappings().first()
 
@@ -174,10 +221,14 @@ def find_similar_tracks(db: Session, track_uri: str, limit: int = 10):
     track_uri: Search Point
     limit: Amount Suggestions
     """
-    row = db.execute(
-        text("SELECT embedding FROM tracks WHERE track_uri = :uri"),
-        {"uri": track_uri}
-    ).mappings().first()
+    row = (
+        db.execute(
+            text("SELECT embedding FROM tracks WHERE track_uri = :uri"),
+            {"uri": track_uri},
+        )
+        .mappings()
+        .first()
+    )
 
     if row is None:
         return []
@@ -213,6 +264,6 @@ def find_similar_tracks(db: Session, track_uri: str, limit: int = 10):
             FROM nearest n
             ORDER BY n.distance
         """),
-        {"uri": track_uri, "limit": limit}
+        {"uri": track_uri, "limit": limit},
     )
     return [dict(r) for r in result.mappings().all()]

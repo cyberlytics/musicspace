@@ -6,27 +6,65 @@ from collections import defaultdict, Counter
 import pandas as pd
 import hdbscan
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from sklearn.neighbors import KNeighborsClassifier
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
+from db import DATABASE_URL
+from pipeline.utils import base62_to_hex, read_varint_mmap
+
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
-
-from db import DATABASE_URL
-from pipeline.utils import base62_to_hex, read_varint_mmap
 
 DATA_DIR = os.path.join(BASE_DIR, "data")
 REGIONS_DONE_FLAG = os.path.join(DATA_DIR, ".regions_done")
 
 STOPWORDS = {
-    "my", "the", "a", "an", "to", "of", "and", "in", "on", "for",
-    "is", "i", "its", "it", "your", "our", "best", "mix", "playlist",
-    "music", "songs", "top", "new", "good", "great", "love", "favorite",
-    "favorites", "vol", "you", "me", "de", "la", "el", "le", "les",
-    "all", "from", "post", "hey", "baby", "night",
+    "my",
+    "the",
+    "a",
+    "an",
+    "to",
+    "of",
+    "and",
+    "in",
+    "on",
+    "for",
+    "is",
+    "i",
+    "its",
+    "it",
+    "your",
+    "our",
+    "best",
+    "mix",
+    "playlist",
+    "music",
+    "songs",
+    "top",
+    "new",
+    "good",
+    "great",
+    "love",
+    "favorite",
+    "favorites",
+    "vol",
+    "you",
+    "me",
+    "de",
+    "la",
+    "el",
+    "le",
+    "les",
+    "all",
+    "from",
+    "post",
+    "hey",
+    "baby",
+    "night",
 }
 
 
@@ -47,7 +85,9 @@ def load_tracks(db) -> pd.DataFrame:
     Returns:
         df: Pandas dataframe with track data
     """
-    result = db.execute(text("SELECT track_uri, x_coord, y_coord, popularity FROM tracks"))
+    result = db.execute(
+        text("SELECT track_uri, x_coord, y_coord, popularity FROM tracks")
+    )
     df = pd.DataFrame(result.mappings().all())
     print(f"{len(df)} tracks loaded")
     return df
@@ -65,7 +105,9 @@ def cluster_tracks(df: pd.DataFrame) -> pd.DataFrame:
     min_cluster_size = max(50, n // 200)
     min_samples = max(5, n // 2000)
 
-    print(f"HDBSCAN: n={n}, min_cluster_size={min_cluster_size}, min_samples={min_samples}")
+    print(
+        f"HDBSCAN: n={n}, min_cluster_size={min_cluster_size}, min_samples={min_samples}"
+    )
     clusterer = hdbscan.HDBSCAN(
         min_cluster_size=min_cluster_size, min_samples=min_samples, metric="euclidean"
     )
@@ -85,18 +127,17 @@ def cluster_tracks(df: pd.DataFrame) -> pd.DataFrame:
 
 def label_clusters(df: pd.DataFrame, dataset_dir: str) -> dict[int, str]:
     """
-    Label given clusters by names of the playlists tracks are in 
+    Label given clusters by names of the playlists tracks are in
 
     Returns:
-        cluster_labels: [cluster number: label] 
+        cluster_labels: [cluster number: label]
     """
     playlist_meta_bin = os.path.join(dataset_dir, "playlist_meta.bin")
     playlists_bin = os.path.join(dataset_dir, "playlists.bin")
 
     track_to_cluster = dict(zip(df["track_uri"], df["cluster"].astype(int)))
     hex_to_cluster = {
-        bytes.fromhex(base62_to_hex(uri)): cid
-        for uri, cid in track_to_cluster.items()
+        bytes.fromhex(base62_to_hex(uri)): cid for uri, cid in track_to_cluster.items()
     }
 
     playlist_names: dict[bytes, str] = {}
@@ -127,7 +168,12 @@ def label_clusters(df: pd.DataFrame, dataset_dir: str) -> dict[int, str]:
                 matched = [
                     cluster_counters_val
                     for i in range(0, len(chunk), 16)
-                    if (cluster_counters_val := hex_to_cluster.get(bytes(chunk[i : i + 16]), -1)) != -1
+                    if (
+                        cluster_counters_val := hex_to_cluster.get(
+                            bytes(chunk[i : i + 16]), -1
+                        )
+                    )
+                    != -1
                 ]
 
                 if matched:
@@ -179,14 +225,10 @@ def build_regions(df: pd.DataFrame, cluster_labels: dict[int, str]) -> pd.DataFr
     )
     per_cluster["label"] = per_cluster["cluster"].map(cluster_labels)
 
-    regions = (
-        per_cluster
-        .groupby("label", as_index=False)
-        .agg(
-            centroid_x=("centroid_x", "mean"),
-            centroid_y=("centroid_y", "mean"),
-            popularity=("median_popularity", "median"),
-        )
+    regions = per_cluster.groupby("label", as_index=False).agg(
+        centroid_x=("centroid_x", "mean"),
+        centroid_y=("centroid_y", "mean"),
+        popularity=("median_popularity", "median"),
     )
     regions["popularity"] = regions["popularity"].round().astype(int)
     regions.insert(0, "region_id", range(len(regions)))
@@ -216,16 +258,23 @@ def save_plot(df: pd.DataFrame, regions_df: pd.DataFrame, out_dir: str):
     fig, ax = plt.subplots(figsize=(12, 10))
 
     ax.scatter(
-        df["x_coord"], df["y_coord"],
-        c=df["cluster"], cmap="tab10",
-        s=0.5, alpha=0.4, linewidths=0,
+        df["x_coord"],
+        df["y_coord"],
+        c=df["cluster"],
+        cmap="tab10",
+        s=0.5,
+        alpha=0.4,
+        linewidths=0,
     )
 
     for _, row in regions_df.iterrows():
         ax.annotate(
             row["label"],
             (row["centroid_x"], row["centroid_y"]),
-            fontsize=13, fontweight="bold", ha="center", va="center",
+            fontsize=13,
+            fontweight="bold",
+            ha="center",
+            va="center",
             bbox=dict(boxstyle="round,pad=0.3", fc="white", alpha=0.75),
         )
 
