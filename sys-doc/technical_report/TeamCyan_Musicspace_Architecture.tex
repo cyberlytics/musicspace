@@ -85,7 +85,7 @@
 \maketitle
 
 \begin{abstract}
-    Music streaming platforms like Spotify rely on complex recommendation algorithms that operate in high-dimensional embedding spaces, often creating a ``black box'' effect in which neither listeners nor artists can see how songs are surfaced, ranked, or suppressed.
+    Music streaming platforms like Spotify rely on complex recommendation algorithms that operate in high-dimensional embedding spaces, often creating a ``black box'' effect in which neither listeners nor artists can see how tracks are surfaced, ranked, or suppressed.
     This opacity allows platforms to quietly abuse these algorithms, as the years-long controversy over commissioned ``ghost artists'' and the alleged \emph{Perfect Fit Content} program on Spotify shows~\cite{pelly2025ghosts}, sustainably breaking users' trust in these systems.
     This paper presents \emph{musicspace}, an attempt at restoring that trust by letting users directly interact with these abstract embedding spaces.
     Rather than a ranked feed of opaque suggestions, users are given a navigable map of the full musical embeddings, making regions that ranked systems tend to leave unseen, seen, turning algorithmic recommendation into an interactive, transparent experience explorable on their own terms.
@@ -99,7 +99,7 @@
 \section{Introduction}
 Modern music streaming services have changed how people discover new music.
 Instead of manual discovery, recommendation algorithms serve millions of song suggestions daily.
-These systems typically represent songs as vectors in high-dimensional embedding spaces, where similar songs cluster together, derived from sources such as user-generated playlists~\cite{anderson2020algorithmic}.
+These systems typically represent tracks as vectors in high-dimensional embedding spaces, where similar tracks cluster together, derived from sources such as user-generated playlists~\cite{anderson2020algorithmic}.
 Yet these algorithms remain largely hidden from the people they affect:
 listeners experience only the final outputs as personalized playlists or algorithmic suggestions, while the mathematical relationships that deems a song ``similar'' stay hidden.
 This represents an asymmetry of power, with the platform alone able to see, shape, and exploit the structure, while everyone who depends on it must take the output on trust.
@@ -151,7 +151,7 @@ In addition, three pipelines run at deployment, making all compute-heavy parts a
 the \emph{track pipeline}, which learns the embedding and projects it to two dimensions; the \emph{regions pipeline}, which clusters and labels the resulting map; and the \emph{tiling pipeline}, which turns the computed coordinates into immutable static tiles.
 
 \subsection{Presentation Tier}
-Using \texttt{three.js} over WebGL, we draw each track in the map as its album cover, since this is arguably the visual language listeners use to recognize music, enabling the possibility of familiar releases acting as landmarks.
+Using \texttt{Three.js} over WebGL, we draw each track in the map as its album cover, since this is arguably the visual language listeners use to recognize music, enabling the possibility of familiar releases acting as landmarks.
 The user can then intuitively navigate the map by panning, zooming, and pinching.
 Hovering a cover surfaces a label with the track and artist, while clicking it opens the track in the listener's preferred streaming service, which is chosen on the first visit.
 
@@ -341,7 +341,7 @@ The whole REST API implementation runs in a dedicated Docker container using the
             \toprule
             \textbf{Method} & \textbf{Path}           & \textbf{Description}                        \\
             \midrule
-            GET             & /search                 & Fulltext search for tracks and artists      \\
+            GET             & /search                 & Full-text search for tracks and artists      \\
             GET             & /neighbors/\{id\}       & Get similar tracks via embedding similarity \\
             GET             & /health                 & Health check for the container              \\
             \bottomrule
@@ -433,13 +433,13 @@ with more tracks and playlists, cluster boundaries become more distinct and regi
     \centering
     \begin{subfigure}[b]{0.48\columnwidth}
         \includegraphics[width=\textwidth]{./graphics/musicspace_clusters_100k.pdf}
-        \caption{100,000 songs}
+        \caption{100,000 tracks}
         \label{fig:regions_small}
     \end{subfigure}
     \hfill
     \begin{subfigure}[b]{0.48\columnwidth}
         \includegraphics[width=\textwidth]{./graphics/musicspace_clusters_300k.pdf}
-        \caption{300,000 songs}
+        \caption{300,000 tracks}
         \label{fig:regions_full}
     \end{subfigure}
     \caption{More data improves clustering}
