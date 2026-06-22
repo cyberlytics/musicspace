@@ -13,6 +13,11 @@ dependencies = [
     "pandas==2.2.3",
     "gensim==4.3.3",
     "umap-learn==0.5.7",
+    "hdbscan==0.8.44",
+    "plotly==6.1.2",
+    "jupyter==1.1.1",
+    "ipykernel==6.29.5",
+    "scikit-learn==1.6.1",
 ]
 
 [tool.uv.workspace]

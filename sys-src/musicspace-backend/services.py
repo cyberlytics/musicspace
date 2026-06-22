@@ -57,9 +57,9 @@ def insert_tracks_batch(db: Session, tracks: list[TrackInsert]):
     for t in tracks:
         if isrc_to_canonical.get(t.isrc) != t.track_uri:
             continue
-        for a in t.artists:
+        for i, a in enumerate(t.artists):
             artists.append(a.model_dump())
-            track_artists.append({"track_uri": t.track_uri, "artist_uri": a.artist_uri})
+            track_artists.append({"track_uri": t.track_uri, "artist_uri": a.artist_uri, "position": i})
 
     if artists:
         db.execute(text("""
@@ -69,8 +69,8 @@ def insert_tracks_batch(db: Session, tracks: list[TrackInsert]):
         """), artists)
     if track_artists:
         db.execute(text("""
-            INSERT INTO track_artists (track_uri, artist_uri)
-            VALUES (:track_uri, :artist_uri)
+            INSERT INTO track_artists (track_uri, artist_uri, position)
+            VALUES (:track_uri, :artist_uri, :position)
             ON CONFLICT DO NOTHING
         """), track_artists)
 
