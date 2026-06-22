@@ -153,7 +153,7 @@ def insert_track(db: Session, track: TrackInsert):
     )
 
     # artists
-    for artist in track.artists:
+    for position, artist in enumerate(track.artists):
         db.execute(
             text("""
             INSERT INTO artists (artist_uri, artist_name)
