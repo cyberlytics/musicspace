@@ -294,7 +294,7 @@ For each track, we store the first zoom level at which it is assigned as its \te
 
 \subsubsection{Cover Atlases and Hilbert Ordering}
 Every cover is downscaled to a fixed cell size and packed into large WebP texture atlases rather than fetched individually, making it possible to draw a large set of covers from a few GPU textures.
-To exploit spatial locality, covers are packed in Hilbert-curve order within each zoom level~\cite{notdot_spatial}, which maps nearby tiles to nearby positions along a single 1D sequence, so covers that are visible together on screen tend to land in the same atlas.
+To exploit spatial locality, covers are packed in Hilbert-curve order within each zoom level~\cite{notdot_spatial}, which maps nearby tiles to nearby positions along a single one-dimensional sequence, so covers that are visible together on screen tend to land in the same atlas.
 
 \subsubsection{Client-Side Streaming and Rendering}
 A \texttt{manifest.json} describes the tile grid, the atlas geometry, and the coordinate bounds.
