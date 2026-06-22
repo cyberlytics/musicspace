@@ -68,9 +68,7 @@
 
 % cf. https://ctan.org/pkg/acronym
 \begin{acronym}
-    \acro{gui}[GUI]{Graphical User Interface}
-    \acro{ide}[IDE]{Integrated Development Environment}
-    \acro{spa}[SPA]{Single-Page Application}
+    \acro{cdn}[CDN]{Content Delivery Network}
 \end{acronym}
 
 % https://www.silbentrennung24.de/
@@ -86,7 +84,7 @@
     Music streaming platforms like Spotify rely on complex recommendation algorithms that operate in high-dimensional embedding spaces, often creating a ``black box'' effect in which neither listeners nor artists can see how songs are surfaced, ranked, or suppressed.
     This opacity allows platforms to quietly abuse these algorithms, as the years-long controversy over commissioned ``ghost artists'' and the alleged \emph{Perfect Fit Content} program on Spotify shows~\cite{pelly2025ghosts}, sustainably breaking users' trust in these systems.
     This paper presents \emph{musicspace}, an attempt at restoring that trust by letting users directly interact with these abstract embedding spaces.
-    Rather than a ranked feed of opaque suggestions, users are given a navigable map of the full musical landscape, making regions that ranked systems tend to leave unseen, seen, turning algorithmic recommendation into an interactive, transparent experience explorable on their own terms.
+    Rather than a ranked feed of opaque suggestions, users are given a navigable map of the full musical embeddings, making regions that ranked systems tend to leave unseen, seen, turning algorithmic recommendation into an interactive, transparent experience explorable on their own terms.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -99,32 +97,33 @@ Modern music streaming services have changed how people discover new music.
 Instead of manual discovery, recommendation algorithms serve millions of song suggestions daily.
 These systems typically represent songs as vectors in high-dimensional embedding spaces, where similar songs cluster together, derived from sources such as user-generated playlists~\cite{anderson2020algorithmic}.
 Yet these algorithms remain largely hidden from the people they affect:
-listeners experience only the final outputs as personalized playlists or algorithmic suggestions, while the mathematical relationships that deem a song ``similar'' stay hidden.
-This represents more than a comprehension gap but an asymmetry of power, with the platform alone able to see, shape, and exploit the structure, while everyone who depends on it must take the output on trust.
+listeners experience only the final outputs as personalized playlists or algorithmic suggestions, while the mathematical relationships that deems a song ``similar'' stay hidden.
+This represents an asymmetry of power, with the platform alone able to see, shape, and exploit the structure, while everyone who depends on it must take the output on trust.
 
 \section{Motivation}
-The primary motivation for this work stems from this asymmetry and its consequences for listeners, artists, and the integrity of music discovery.
-With the curation layer closed and opaque, meaningful external oversight becomes difficult, enabling abuse.
-The most prominent example is the controversy over ``ghost artists'' on Spotify: beginning in 2016, reports alleged the platform commissioned tracks under fabricated names and placed them on high-traffic playlists~\cite{mbw2016fakeartists}, allegedly to reduce royalty payments to working musicians~\cite{pelly2025ghosts}.
-Regardless of whether these claims are ultimately substantiated, such practices are feasible and could remain undetected for years---opacity weakens the mechanisms of accountability that would otherwise deter the quiet reshaping of listening toward whatever is cheapest to serve.
+The primary motivation for this work stems from this very asymmetry and its consequences for listeners, artists, and the integrity of music discovery.
+With the logic governing curation closed and opaque, meaningful external oversight becomes difficult, enabling abuse.
 
-While textual explanations provide surface-level justification, spatial visualization offers qualitatively different insight: embedding spaces encode the complete relational structure underlying recommendations, and by making this structure visually explorable, users can identify clusters, detect outliers, and assess whether the algorithmic map aligns with their understanding of musical relationships.
-By building a public, web-based platform, we aim to make these tools accessible to casual listeners, artists, educators, and researchers alike.
+The most prominent example is the controversy over ``ghost artists'' on Spotify: beginning in 2016, reports alleged the platform commissioned tracks under fabricated names and placed them on high-traffic playlists~\cite{mbw2016fakeartists}.
+More recent reporting has further alleged that these practices were motivated by a desire to reduce royalty payments to working musicians and that the practice grew increasingly entangled with AI-generated music~\cite{pelly2025ghosts}, claims that Spotify has consistently denied.
+Regardless of whether these claims are ultimately substantiated, such practices are feasible and could remain undetected for years---highlighting the need for transparency and accountability.
+
+Unlike textual explanations, spatial visualization offers qualitatively different insight; encoding the complete continuous structure underlying recommendations, users can identify clusters, detect outliers, and assess whether this experience aligns with their own understanding of musical relationships.
 
 \section{Related Work}
 
 \subsection{Algorithmic Recommendation and Diversity}
 Research on recommendation systems has demonstrated their significant influence on consumption patterns.
-Anderson et al.\ \cite{anderson2020algorithmic} analyzed how Spotify's recommendation algorithms affect listening diversity, revealing that algorithmic curation can both expand and constrain musical exposure.
+Anderson et al.~\cite{anderson2020algorithmic} analyzed how Spotify's recommendation algorithms affect listening diversity, revealing that algorithmic curation can both expand and constrain musical exposure.
 However, their analysis focused on aggregate platform-level effects rather than providing individual users with tools to understand these mechanisms---a gap our approach aims to address.
 
 \subsection{Interactive Music Maps}
 Two long-running projects established the idea of music as a navigable map and are the closest predecessors to our work:
 
-Marek Gibney's \emph{Music-Map}~\cite{musicmap}, part of the Gnod (Global Network of Discovery) project and online since 2005, renders an artist as an animated text cloud in which proximity reflects how often listeners associate two artists; clicking a name re-centers the map on it. Its positions are derived not from audio or playlists but from explicit crowdsourced preferences collected through the sibling tool Gnoosic, which asks users to name multiple artists they like together~\cite{gibney2026pc}.
+Marek Gibney's \emph{Music-Map}~\cite{musicmap}, part of the Gnod (Global Network of Discovery) project and online since 2005, renders an artist as an animated text cloud in which proximity reflects how often listeners associated two artists; clicking a name re-centers the map on it. Its positions are derived not from audio or playlists but from explicit crowdsourced preferences collected through the sibling tool Gnoosic, which asks users to name multiple artists they like together~\cite{gibney2026pc}.
 
 Glenn McDonald's \emph{Every Noise at Once}~\cite{everynoise}, created in 2013 at The Echo Nest and later maintained within Spotify, instead maps the genre space:
-roughly six thousand algorithmically derived genres are placed in a readability-adjusted scatter plot whose axes correspond to aggregate audio characteristics (organic versus mechanical, dense versus spiky). The site has not been updated since its creator was laid off from Spotify in late 2023.
+roughly six thousand algorithmically derived genres are placed in a readability-adjusted scatter plot whose axes correspond to aggregated audio characteristics. The site has not been updated since its creator was laid off from Spotify in late 2023.
 
 \subsection{Web-Based Embedding Visualizations} 
 A particularly relevant non-music precedent is Sey Min's \emph{Climate Change Impact Filter}, developed for Google Arts \& Culture Lab~\cite{google_impactfilter}. 
@@ -132,15 +131,11 @@ The project visualizes a large collection of climate-related images interactivel
 Beyond conceptual alignment, it also served as a direct reference point for the frontend architecture, which was subsequently adapted and extended for this project.
 
 \section{Architectural Goals}
-The design is governed by six goals.
+The design is governed by five goals.
 \textit{Scalability}: The system handles datasets from thousands to millions of tracks without architectural changes; algorithm choices avoid parameters that require manual tuning at scale.
-\textit{Performance}: All serving-layer queries are designed for interactive use, combining indexed vector and full-text search with viewport-based data loading.
-\textit{Responsiveness}: The \ac{spa} avoids full page reloads; only tracks within the current viewport are fetched.
-\textit{Deployability}: All components are containerized via Docker Compose; pipelines use a done-flag to prevent redundant recomputation.
-\textit{Memory Efficiency}: A memory-mapped parser keeps ingestion memory consumption independent of dataset size.
+\textit{Performance \& Responsiveness}: All serving-layer queries are designed for interactive use, combining indexed vector and full-text search with viewport-based data loading.
 \textit{Maintainability}: A strict three-tier separation (presentation, application, data) with REST and SQLAlchemy boundaries allows each component to be developed and replaced independently.
-
-
+\textit{Cost Efficiency}: As a non-commercial project, recurring cost must stay low. The design favors precomputation that produces immutable static artifacts, which can then be served almost entirely from a \ac{cdn} rather than from always-on compute.
 
 \section{Architecture}
 
