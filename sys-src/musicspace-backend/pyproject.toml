@@ -25,6 +25,12 @@ members = [
     "pipeline",
 ]
 
+[tool.ruff]
+extend-exclude = [
+    "notebooks",
+    "tests",
+]
+
 [tool.coverage.run]
 source = ["."]
 omit = [
