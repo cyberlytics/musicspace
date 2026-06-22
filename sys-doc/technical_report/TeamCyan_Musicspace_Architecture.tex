@@ -559,15 +559,14 @@ For this reason, deployment status inspection and log review remain part of the 
 \section{Discussion}
 
 \subsection{Limitations and Open Questions}
-\subsubsection{The Embedding Reflects Taste, Not Musical Structure}
+\subsubsection{Reflecting Taste, Not Musical Similarity}
 A fundamental limitation of the presented approach is that the embedding
-space reflects listener taste rather than musical structure: proximity encodes
+space reflects listener taste rather than musical structure: playlist co-occurrence encodes
 cultural association, not harmonic or rhythmic similarity, which can produce
 clusters that are behaviorally cohesive but musically incoherent.
 Future work could address this by enriching the training data with
 metadata features such as tempo or key, achieving a representation that captures both 
 cultural and musical similarity.
-
 
 \subsubsection{UMAP Projection Distorts Distance}
 UMAP is a non-linear projection and does not preserve global distances
@@ -577,42 +576,23 @@ distances in the original embedding space.
 Additionally, the reducer is fitted on a sampled subset of vectors rather
 than the full corpus, which may introduce further distortion in dense regions.
 How faithfully the visual layout represents the underlying similarity
-structure therefore remains an open question.
+structure therefore remains to be validated.
 
-
-\subsubsection{Static Snapshot vs.\ Living Space}
-The system operates on a fixed dataset, making the map a static snapshot
-rather than a living representation of the musical landscape.
-Tracks released after the dataset was collected are absent entirely, and
-the embedding cannot adapt as listening habits shift over time.
-Incremental updates would require retraining or fine-tuning of the Word2Vec
-model on new data and recomputing the UMAP projection, which in turn
-invalidates the precomputed tile structure---making continuous updates
-technically non-trivial with our approach.
+\subsubsection{A Static Snapshot}
+Since the map is derived from a fixed dataset, tracks released after the data collection period are not represented.
+Maintaining up-to-date coverage through continuous data sourcing would also be difficult, as it would require ongoing ingestion and integration of new releases.
+This limitation could, in principle, be alleviated by adopting a more interaction-driven data collection strategy, similar to Marek Gibney's Music-Map~\cite{musicmap}.
+In the current pipeline, however, even incremental updates are non-trivial, as they would require retraining the Word2Vec model, recomputing the UMAP projection, and regenerating the tile structure.
 
 \section{Conclusion}
-This paper presented \emph{musicspace}, a web-based platform that makes the embedding
-space underlying playlist-based music recommendation visually explorable.
-Starting from a corpus of playlist data, a Word2Vec model learns
-track co-occurrence structure, UMAP projects this into a two-dimensional space, and
-HDBSCAN finds clusters, which are labeled by the vocabulary of the listeners themselves.
-A tile-based rendering pipeline with popularity-weighted quadtree selection and
-Hilbert-ordered cover atlases makes the full million-track map interactive in a browser
-without requiring any client-side installations.
+This paper presented \emph{musicspace}, a web-based application that makes the underlying structures of music recommendation systems visually explorable.
+Starting from a corpus of playlist data, a Word2Vec model learns track co-occurrence structure, UMAP projects this into a two-dimensional space, and HDBSCAN identifies clusters labeled using the vocabulary of listeners themselves.
+A tile-based rendering pipeline, combining popularity-weighted quadtree selection with a Hilbert-ordered cover atlas packing scheme, enables the map to remain interactive even at scale.
 
-The system demonstrates that algorithmic transparency does not require exposing
-mathematical internals---a spatial interface suffices to make the structure of a
-recommendation system perceptible to non-expert users.
-As discussed above, the map reflects listening behavior rather than musical content,
-and UMAP distortion together with the static nature of the dataset constrain
-how faithfully the visualization represents the underlying embedding space.
-
-Future work could address these constraints by incorporating metadata embeddings
-alongside playlist co-occurrence and enabling incremental re-training so the map 
-reflects evolving listening culture.
-Beyond musicspace itself, the architecture---offline pipeline, tile-based serving,
-CDN delivery---offers a generalizable framework for making high-dimensional embeddings 
-accessible to non-expert users.
+The system demonstrates that algorithmic transparency does not require exposing complex mathematical internals, making the structure of a recommendation system perceptible to non-expert users.
+The map reflects listening behavior rather than musical content, and UMAP distortion and the dataset's static nature constrain how faithfully the visualization represents the underlying embedding space.
+Future work could address these constraints by incorporating metadata alongside playlist co-occurrence and enabling incremental updates so the map reflects the evolving listening culture.
+Beyond musicspace itself, the architecture---offline pipeline, tile-based serving, \ac{cdn} delivery---offers a reusable blueprint for making high-dimensional embeddings accessible to non-expert users.
 
 
 
