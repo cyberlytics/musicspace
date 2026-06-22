@@ -26,9 +26,8 @@ DONE_FLAG    = os.path.join(DATA_DIR, ".pipeline_done")
 UMAP_SAMPLE_SIZE  = 100_000
 BATCH_SIZE        = 1_000
 
-# Set via env
-PLAYLIST_LIMIT = int(os.getenv("PLAYLIST_LIMIT", 0)) or None
-TRACK_LIMIT    = int(os.getenv("TRACK_LIMIT", 0)) or None
+PLAYLIST_LIMIT = 100_000
+TRACK_LIMIT    = 1_000_000
 
 
 class _W2VProgress(CallbackAny2Vec):
