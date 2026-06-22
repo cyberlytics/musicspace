@@ -172,7 +172,7 @@ We therefore use an adaptive, popularity-weighted quadtree that selects covers b
         \caption{avg. popularity}
         \label{fig:umap_popularity}
     \end{subfigure}
-    \caption{UMAP projection, showing non-uniform track density and popularity.}
+    \caption{UMAP projection non-uniformity}
 \end{figure}
 
 Each tile covers a rectangular region of the map and contains a fixed $n \times n$ occupancy grid.
@@ -288,7 +288,7 @@ For each track, we store the first zoom level at which it is assigned as its \te
 
         \end{tikzpicture}
     }%
-    \caption{Popularity-weighted quadtree assignment. Tracks colliding in an occupancy-grid cell (shaded) descend from the parent tile into child tiles.}
+    \caption{Popularity-weighted quadtree assignment}
 \end{figure}
 
 \subsubsection{Cover Atlases and Hilbert Ordering}
@@ -442,7 +442,7 @@ with more tracks and playlists, cluster boundaries become more distinct and regi
         \caption{300,000 songs}
         \label{fig:regions_full}
     \end{subfigure}
-    \caption{With more data, cluster boundaries become more distinct and region labels more reliable.}
+    \caption{More data improves clustering}
 \end{figure}
 
 \subsubsection{Data Tier}
@@ -548,21 +548,11 @@ To avoid tying up runner minutes on long-running deployment steps, the script ru
 Operational feedback is instead provided through journald, a persistent log file, and a status file updated by the script on completion.
 
 \subsubsection{Testing and Quality Assurance}
+Automated quality assurance is integrated into the CI/CD pipeline and focuses on the backend and the frontend tiling pipeline.
+The former covers the database access layer, pipeline implementation, and service logic, whereas the latter validates the generation of static map artifacts, especially cover processing and tile creation.
 
-The current automated test strategy, triggerd by CI/CD, focuses on two implementation areas: the backend and the frontend-pipeline.
-The backend tests cover parts of the database access layer, pipeline implementation, and service logic,
-while the frontend-pipeline tests prioritize the generation of static map artifacts,
-including cover processing and tile generation.
-This is consistent with the system architecture, in which the correctness of the preprocessing is critical, because generated artifacts are later served as immutable CDN assets.
-Consequently, tests currently emphasize the core tiling logic over the surrounding orchestration code.
-The most recent backend coverage report indicates an overall coverage of approximately 62\% and the frontend-pipeline
-currently reaches approximately 69\% test coverage.
-The coverage values indicate a functioning test baseline, but do not prove complete correctness.
-The current setup does not yet constitute a full end-to-end integration test of the deployed system.
-It was determined that browser-level frontend tests would not be included, as the map interface is highly custom and difficult to validate with standard UI testing methods.
-Instead, CI focuses on linting, unit tests, coverage reporting, and Docker build checks, providing a reproducible
-quality gate for further development.
-Currently, the framework is equipped to support tests against production-scale data, as the extant dataset encompasses approximately 30 million songs.
+The test suite provides a baseline rather than full verification, with coverage reports at the time of writing showing approximately 62\% backend coverage and 69\% frontend-pipeline coverage.
+CI additionally runs linting, coverage reporting, and Docker build checks, though end-to-end tests of the deployed system and browser-level tests of the custom map interface are not yet included.
 
 \subsubsection{Deployment Trade-offs}
 The chosen infrastructure favors reproducibility and operational simplicity over a fully managed platform-as-a-service deployment.
