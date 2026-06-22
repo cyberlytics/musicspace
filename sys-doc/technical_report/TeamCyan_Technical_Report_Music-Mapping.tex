@@ -603,7 +603,13 @@ administration only. The deployment user is accessed through SSH key authenticat
 and is not intended for interactive administration. Secure Shell (SSH) access is fortified through the implementation
 of several security measures. Primarily, password authentication and direct root login are disabled,
 thereby enhancing the system's security. Additionally, public-key authentication remains enabled,
-ensuring a robust authentication process. Inbound network access is further constrained by the host firewall,
+ensuring a robust authentication process. Initially, we permitted SSH access exclusively via IPv6.
+It is imperative to note that standard GitHub-hosted runners should not be treated as reliably IPv6-capable for SSH deployment.
+GitHub documents that Ubuntu/Windows hosted runners are hosted in Azure, use dynamic IP ranges,
+and recommend larger runners with static IP ranges or self-hosted runners when networking control matters. I
+t does not document standard hosted runners as having guaranteed outbound IPv6 connectivity.
+Therefore, it was necessary to enable IPv4 as well \cite{githubHostedRunners}.
+Inbound network access is further constrained by the host firewall,
 which exposes only the ports required for SSH administration and HTTPS traffic.
 
 A central design decision is that the deployment user is not granted unrestricted Docker access.
