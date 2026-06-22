@@ -69,6 +69,10 @@
 % cf. https://ctan.org/pkg/acronym
 \begin{acronym}
     \acro{cdn}[CDN]{Content Delivery Network}
+    \acro{isrc}[ISRC]{International Standard Recording Code}
+    \acro{knn}[KNN]{k-Nearest Neighbor}
+    \acro{3nf}[3NF]{Third Normal Form}
+    \acro{vps}[VPS]{Virtual Private Server}
 \end{acronym}
 
 % https://www.silbentrennung24.de/
@@ -134,6 +138,7 @@ Beyond conceptual alignment, it also served as a direct reference point for the 
 The design is governed by five goals.
 \textit{Scalability}: The system handles datasets from thousands to millions of tracks without architectural changes; algorithm choices avoid parameters that require manual tuning at scale.
 \textit{Performance \& Responsiveness}: All serving-layer queries are designed for interactive use, combining indexed vector and full-text search with viewport-based data loading.
+\textit{Deployability}: All components are containerized via Docker Compose, and pipelines prevent redundant recomputation.
 \textit{Maintainability}: A strict three-tier separation (presentation, application, data) with REST and SQLAlchemy boundaries allows each component to be developed and replaced independently.
 \textit{Cost Efficiency}: As a non-commercial project, recurring cost must stay low. The design favors precomputation that produces immutable static artifacts, which can then be served almost entirely from a \ac{cdn} rather than from always-on compute.
 
@@ -345,50 +350,22 @@ The whole REST API implementation runs in a dedicated Docker container using the
     }%
 \end{table}
 
-
-\begin{figure}[htbp]
-    \centering
-    \scalebox{0.7}{%
-        \begin{sequencediagram}
-
-            \newthread{client}{\large Client}
-            \newinst[1.0]{api}{\large FastAPI}
-            \newinst[1.0]{val}{\large Pydantic}
-            \newinst[0.1]{db}{\large SQLAlchemy}
-            \newinst[0.1]{pg}{\large PostgreSQL}
-
-            \begin{call}{client}{HTTP Request}{api}{HTTP Response}
-                \begin{call}{api}{TrackResponse()}{val}{returns object}
-                \end{call}
-                \begin{call}{api}{fulltext\_search()}{db}{result}
-                    \begin{call}{db}{SQL}{pg}{result}
-                    \end{call}
-                \end{call}
-            \end{call}
-        \end{sequencediagram}
-    }%
-    \caption{REST API Request Flow}
-    \label{fig:sequence}
-\end{figure}
-
-\newpage
-
 \subsubsection{Data Processing Pipelines}
-The data processing consists of two sequential pipelines, both written in Python and designed to run once during initial deployment.
-The \textit{track pipeline} downloads the dataset, generates embeddings, and stores tracks with their 2D coordinates in the database.
+The \emph{application tier} data processing consists of two sequential pipelines, both Python-based and designed to run as a one-off job during initial deployment.
+The \textit{track pipeline} downloads the dataset, generates embeddings, and stores tracks with their two-dimensional coordinates in the database.
 The \textit{regions pipeline} then reads those coordinates from the database, identifies musical regions via clustering, and writes the results back.
 Both pipelines run in the same Docker container using the \texttt{python:3.12-slim-trixie} image, along with a done-flag mechanism to prevent redundant recomputation on restart.
 
 The dataset is managed via Kaggle and pulled automatically on first deployment.
-Although Spotify's Million Playlist Dataset~\cite{spotify_million} was used during early development, the following describes a self-curated version comprising 46.2~million playlists with 3.6~billion total track occurrences, spanning 29.6~million Spotify track IDs, which deduplicate via ISRC to 25.9~million unique recordings.
+Although Spotify's Million Playlist Dataset~\cite{spotify_million} was used during early development, the final system uses a self-curated version consisting of almost 50 million playlists with over 3 billion total track occurrences, spanning over 25 million unique \ac{isrc} identifiers.
 
 \paragraph{Track Pipeline}
 After downloading, the dataset is read with a self-written binary parser.
 To keep memory usage independent of dataset size, the parser uses a memory-mapped file instead of loading the entire file into RAM.
 The parsed data is then directly preprocessed and used to train Gensim's Word2Vec~\cite{mikolov2013word2vec} embedding model sequentially over the playlist data.
 
-A subset of these embeddings is then used to train the UMAP~\cite{mcinnes2018umap} dimensionality reducer ($n\_components{=}2$, $metric{=}cosine$), fitted on a random sample of 100\,000 vectors and then applied to the full set.
-The resulting 2D coordinates for each track are stored in the database and served as the basis for the music map.
+A subset of these embeddings is then used to train the UMAP~\cite{mcinnes2018umap} dimensionality reducer ($n\_components{=}2$, $metric{=}cosine$), fitted on a random sample of 100 thousand vectors and then applied to the full set.
+The resulting coordinates for each track are stored in the database and served as the basis for the map.
 
 \paragraph{Regions Pipeline}
 
@@ -441,13 +418,12 @@ The resulting 2D coordinates for each track are stored in the database and serve
     \label{fig:pipeline}
 \end{figure}
 
-After the track pipeline completes, the regions pipeline processes the computed 2D coordinates to identify and label musical regions on the map.
+After the track pipeline completes, the regions pipeline processes the computed coordinates to identify and label musical regions on the map.
 It loads all track coordinates from the database and applies HDBSCAN~\cite{campello2013density}, a density-based clustering algorithm that does not require specifying the number of clusters in advance.
 Both key parameters scale adaptively with the track count $n$: $min\_cluster\_size = \max(50,\lfloor n/200 \rfloor)$ and $min\_samples = \max(5, \lfloor n/2000 \rfloor)$, so the algorithm self-calibrates as the dataset grows.
-Points that HDBSCAN handles as noise points are reassigned to their nearest cluster via KNN classification, ensuring full map coverage.
+Points that HDBSCAN marks as noise points are reassigned to their nearest cluster via \ac{knn} classification, ensuring full map coverage.
 
-Cluster labels are derived from playlist names using a TF-IDF-inspired scoring approach:
-extracting words from playlist titles, filtering them against a stopword list, and scoring them by their frequency within a cluster relative to their frequency across all clusters.
+Cluster labels are derived from playlist names using a TF-IDF-inspired scoring approach, which works by extracting words from playlist titles, filtering them against a stopword list, and scoring them by their frequency within a cluster relative to their frequency across all clusters.
 This surfaces the very vocabulary listeners themselves use to describe their musical taste.
 For each region, a centroid and a median popularity score are computed and stored in the database.
 
@@ -458,28 +434,25 @@ with more tracks and playlists, cluster boundaries become more distinct and regi
     \centering
     \begin{subfigure}[b]{0.48\columnwidth}
         \includegraphics[width=\textwidth]{./graphics/musicspace_clusters_100k.pdf}
-        \caption{100,000 songs}
+        \caption{100 thousand songs}
         \label{fig:regions_small}
     \end{subfigure}
     \hfill
     \begin{subfigure}[b]{0.48\columnwidth}
         \includegraphics[width=\textwidth]{./graphics/musicspace_clusters_300k.pdf}
-        \caption{300,000 songs}
+        \caption{300 thousand songs}
         \label{fig:regions_full}
     \end{subfigure}
-    \caption{Region clustering with 100 thousand songs (left) vs.\ 300 thousand (right).}
+    \caption{With more data, cluster boundaries become more distinct and region labels more reliable.}
 \end{figure}
-
-
-
 
 \subsubsection{Data Tier}
 The data tier uses PostgreSQL extended with pgvector, which adds native support for high-dimensional vector types and approximate nearest-neighbor search, deployed via the \texttt{pgvector:pg17} Docker image.
-The schema is normalized to Third Normal Form (3NF):
-albums, artists, tracks and regions are stored in separate tables linked by foreign keys.
+The schema is normalized to \ac{3nf}:
+albums, artists, tracks, and regions are stored in separate tables linked by foreign keys.
 
-ISRC-based deduplication is handled via a \texttt{track\_aliases} table:
-if two Spotify URIs share the same ISRC recording identifier, only the first-seen track is stored as the canonical entry and duplicates are stored as aliases pointing to it.
+\ac{isrc}-based deduplication is handled via a \texttt{track\_aliases} table:
+if two tracks share the same \ac{isrc} recording identifier, only the first-seen track is stored as the canonical entry and duplicates are stored as aliases pointing to it.
 
 Full-text search is supported via GIN indices over track and artist names using PostgreSQL's built-in \texttt{tsvector}.
 Vector similarity search for the \texttt{/neighbors} endpoint uses an HNSW index~\cite{malkov2020hnsw} ($m{=}16$, $\mathit{ef\_construction}{=}64$) with cosine distance, provided by pgvector.
@@ -494,7 +467,7 @@ Vector similarity search for the \texttt{/neighbors} endpoint uses an HNSW index
 
 \subsection{Infrastructure and Deployment}
 \subsubsection{Static Assets and Cloudflare}
-The \emph{tiling pipeline} synchronizes its output (the tile JSONs, the cover atlases, and the manifest) to a Cloudflare R2 object storage with rclone. From there, a Cloudflare worker serves all static artifacts directly from R2 with aggressive caching, while requests under \texttt{/api/} are passed through to the origin, keeping virtually all traffic on the CDN and off the origin host.
+The \emph{tiling pipeline} synchronizes its output (the tile JSONs, the cover atlases, and the manifest) to a Cloudflare R2 object storage with rclone. From there, a Cloudflare worker serves all static artifacts directly from R2 with aggressive caching, while requests under \texttt{/api/} are passed through to the origin, keeping virtually all traffic on the \ac{cdn} and off the origin host.
 
 \begin{figure}[htbp]
     \centering
@@ -529,13 +502,13 @@ The \emph{tiling pipeline} synchronizes its output (the tile JSONs, the cover at
 \end{figure}
 
 \subsubsection{Origin Infrastructure and VPS Configuration}
-The dynamic component of the application is managed on a Hetzner VPS, which functions as the origin behind the Cloudflare routing layer; it handles only API requests while high-volume static asset traffic is offloaded to the CDN.
+The dynamic component of the application is managed on a Hetzner \ac{vps}, which functions as the origin behind the Cloudflare routing layer; it handles only API requests while high-volume static asset traffic is offloaded to the \ac{cdn}.
 
 The server configuration follows a least-privilege model.
 Three Unix users are separated by role: an administrative user for maintenance, a restricted deployment user for CI/CD automation, and root for initial setup and emergencies only.
 SSH is hardened by disabling password authentication and direct root login; the deployment user authenticates exclusively via key pairs.
 Standard GitHub-hosted runners do not guarantee outbound IPv6 connectivity~\cite{githubHostedRunners}, so IPv4 had to be enabled alongside the initial IPv6-only configuration.
-The host firewall exposes only SSH and HTTPS ports.
+The host firewall exposes only the required SSH and HTTPS ports.
 
 A central design decision is that the deployment user is not added to the Docker group.
 Since access to the Docker socket is effectively equivalent to root, Docker commands are executed only through a root-owned deployment script invoked via a narrow \texttt{sudoers} rule, limiting the privilege surface of the CI/CD identity.
@@ -544,49 +517,32 @@ Since access to the Docker socket is effectively equivalent to root, Docker comm
 The CI/CD pipeline automates validation, image publication, and production deployment.
 Pull requests trigger linting, tests, and a build check to ensure integration feedback before merge.
 Pushes to main additionally build and publish container images to the GitHub Container Registry.
-Production deployment is restricted to manually triggered workflow runs or release events; presently deployment environments are not enforced.
+Production deployment is restricted to manually triggered workflow runs or release events; currently, deployment environments are not enforced.
 
 \begin{figure}[htbp]
     \centering
-    \resizebox{\columnwidth}{!}{%
+    \scalebox{0.8}{%
         \begin{tikzpicture}[
-                cicdbox/.style={
-                    rectangle,
-                    draw,
-                    rounded corners=3pt,
-                    minimum width=8.5cm,
-                    minimum height=1.0cm,
-                    align=left,
-                    font=\small,
-                    fill=gray!15,
-                    inner xsep=8pt,
-                    inner ysep=6pt,
-                    text width=8.0cm
-                }
-            ]
-
-            \node[cicdbox] (pr) at (0, 0) {%
-                \texttt{pull\_request:}\\
-                \hspace*{1em}\texttt{lint + tests + build check}
-            };
-
-            \node[cicdbox] (main) at (0, -1.4) {%
-                \texttt{push to main:}\\
-                \hspace*{1em}\texttt{lint + tests + build + push images}
-            };
-
-            \node[cicdbox] (release) at (0, -2.8) {%
-                \texttt{workflow\_dispatch / release:}\\
-                \hspace*{1em}\texttt{deploy production after approval}
-            };
-
+                box/.style={rectangle, draw, rounded corners=3pt, minimum width=3.2cm, minimum height=0.9cm, align=center, font=\small, fill=gray!20},
+                arr/.style={-{Stealth}, thick}]
+            \node[box] (pr)      at (0,    0.0) {\texttt{pull\_request}};
+            \node[box] (main)    at (0,   -1.4) {\texttt{push to main}};
+            \node[box] (release) at (0,   -2.8) {\texttt{dispatch / release}};
+            \node[box] (lint1)   at (4.5,  0.0) {lint + tests\\+ build check};
+            \node[box] (lint2)   at (4.5, -1.4) {lint + tests\\+ build + push};
+            \node[box] (deploy)  at (4.5, -2.8) {deploy production\\after approval};
+            \draw[arr] (pr)      -- (lint1);
+            \draw[arr] (main)    -- (lint2);
+            \draw[arr] (release) -- (deploy);
+            \node[font=\small\bfseries] at (0,   0.8) {Trigger};
+            \node[font=\small\bfseries] at (4.5, 0.8) {Steps};
         \end{tikzpicture}
     }%
     \caption{CI/CD pipeline strategy}
     \label{fig:cicd-strategy}
 \end{figure}
 
-The production workflow connects to the VPS via SSH using the restricted deployment identity, synchronizes assets to a staging directory, and starts the root-owned deployment script through systemd.
+The production workflow connects to the \ac{vps} via SSH using the restricted deployment identity, synchronizes assets to a staging directory, and starts the root-owned deployment script through systemd.
 This keeps all deployment logic server-side while the CI/CD workflow handles only authentication, artifact transfer, and initiation.
 
 To avoid tying up runner minutes on long-running deployment steps, the script runs as a non-blocking transient systemd unit---the workflow result therefore means ``deployment started,'' not ``deployment succeeded.''
@@ -594,13 +550,10 @@ Operational feedback is instead provided through journald, a persistent log file
 
 \subsubsection{Deployment Trade-offs}
 The chosen infrastructure favors reproducibility and operational simplicity over a fully managed platform-as-a-service deployment.
-Docker Compose is sufficient for the current single-host architecture and enables all major components
-to be deployed from versioned container images.
-Cloudflare R2, in conjunction with a worker-based routing layer, has been demonstrated to reduce the load on the
-origin host by serving static map artifacts directly from object storage.
-Concurrently, the asynchronous deployment mechanism introduces a less robust failure propagation process into the CI/CD pipeline.
-Specifically, failures that occur after the transient systemd unit has initiated are not
-systematically reflected as failed GitHub Actions jobs.
+Docker Compose is sufficient for the current single-host architecture and enables all major components to be deployed from versioned container images.
+Cloudflare R2, in conjunction with a worker-based routing layer, reduces the load on the origin host by serving static map artifacts directly from object storage.
+However, the asynchronous deployment mechanism introduces a gap in failure propagation within the CI/CD pipeline.
+Specifically, failures that occur after the transient systemd unit has initiated are not systematically reflected as failed GitHub Actions jobs.
 For this reason, deployment status inspection and log review remain part of the operational procedure.
 
 \section{Discussion}
@@ -619,7 +572,7 @@ cultural and musical similarity.
 \subsubsection{UMAP Projection Distorts Distance}
 UMAP is a non-linear projection and does not preserve global distances
 faithfully: while local neighborhood structure tends to be retained,
-inter-cluster distances in the 2D map are not directly comparable to
+inter-cluster distances in the two-dimensional map are not directly comparable to
 distances in the original embedding space.
 Additionally, the reducer is fitted on a sampled subset of vectors rather
 than the full corpus, which may introduce further distortion in dense regions.
@@ -641,7 +594,7 @@ technically non-trivial with our approach.
 This paper presented \emph{musicspace}, a web-based platform that makes the embedding
 space underlying playlist-based music recommendation visually explorable.
 Starting from a corpus of playlist data, a Word2Vec model learns
-track co-occurrence structure, UMAP projects this into a 2D space, and
+track co-occurrence structure, UMAP projects this into a two-dimensional space, and
 HDBSCAN finds clusters, which are labeled by the vocabulary of the listeners themselves.
 A tile-based rendering pipeline with popularity-weighted quadtree selection and
 Hilbert-ordered cover atlases makes the full million-track map interactive in a browser
