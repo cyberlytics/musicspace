@@ -749,6 +749,23 @@ This keeps all deployment logic server-side while the CI/CD workflow handles onl
 To avoid tying up runner minutes on long-running deployment steps, the script runs as a non-blocking transient systemd unit---the workflow result therefore means ``deployment started,'' not ``deployment succeeded.''
 Operational feedback is instead provided through journald, a persistent log file, and a status file updated by the script on completion.
 
+\subsubsection{Testing and Quality Assurance}
+
+The current automated test strategy, triggerd by CI/CD, focuses on two implementation areas: the backend and the frontend-pipeline.
+The backend tests cover parts of the database access layer, pipeline implementation, and service logic,
+while the frontend-pipeline tests prioritize the generation of static map artifacts,
+including cover processing and tile generation.
+This is consistent with the system architecture, in which the correctness of the preprocessing is critical, because generated artifacts are later served as immutable CDN assets.
+Consequently, tests currently emphasize the core tiling logic over the surrounding orchestration code.
+The most recent backend coverage report indicates an overall coverage of approximately 62\% and the frontend-pipeline
+currently reaches approximately 69\% test coverage.
+The coverage values indicate a functioning test baseline, but do not prove complete correctness.
+The current setup does not yet constitute a full end-to-end integration test of the deployed system.
+It was determined that browser-level frontend tests would not be included, as the map interface is highly custom and difficult to validate with standard UI testing methods.
+Instead, CI focuses on linting, unit tests, coverage reporting, and Docker build checks, providing a reproducible
+quality gate for further development.
+Currently, the framework is equipped to support tests against production-scale data, as the extant dataset encompasses approximately 30 million songs.
+
 \subsubsection{Deployment Trade-offs}
 The chosen infrastructure favors reproducibility and operational simplicity over a fully managed platform-as-a-service deployment.
 Docker Compose is sufficient for the current single-host architecture and enables all major components to be deployed from versioned container images.
