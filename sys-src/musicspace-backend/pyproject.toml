@@ -24,3 +24,15 @@ dependencies = [
 members = [
     "pipeline",
 ]
+
+[tool.coverage.run]
+source = ["."]
+omit = [
+    ".venv/*",
+    "notebooks/*",
+    "tests/*",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
