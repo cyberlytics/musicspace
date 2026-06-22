@@ -25,7 +25,8 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: |
-            sys-src/musicspace-backend/uv.lock
+            sys-src/musicspace-backend/pyproject.toml
+            sys-src/musicspace-backend/pipeline/pyproject.toml
             sys-src/musicspace-frontend/pipeline/pyproject.toml
 
       - name: Set up Python
@@ -36,7 +37,7 @@ jobs:
 
       - name: Install backend dependencies
         working-directory: sys-src/musicspace-backend
-        run: uv sync --python 3.12 --locked --all-packages
+        run: uv sync --python 3.12 --all-packages
 
       - name: Run backend tests with coverage
         working-directory: sys-src/musicspace-backend
