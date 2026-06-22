@@ -562,7 +562,7 @@ The \textit{regions pipeline} then reads those coordinates from the database, id
 Both pipelines run in the same Docker container using the \texttt{python:3.12-slim-trixie} image, along with a done-flag mechanism to prevent redundant recomputation on restart.
 
 The dataset is managed via Kaggle and pulled automatically on first deployment.
-Although Spotify's Million Playlist Dataset~\cite{spotify_million} was used during early development, the final system uses a self-curated version consisting of almost 50 million playlists with over 3 billion total track occurrences, spanning over 25 million unique \ac{isrc} identifiers.
+Although Spotify's Million Playlist Dataset~\cite{spotify_million} was used during early development, the final system uses a self-curated version consisting of almost 50 million playlists with over 3 billion total track occurrences, spanning over 25 million unique \ac{isrc} identifiers, with data collected up to May 2026.
 
 \paragraph{Track Pipeline}
 After downloading, the dataset is read with a self-written binary parser.
