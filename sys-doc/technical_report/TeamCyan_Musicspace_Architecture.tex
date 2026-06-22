@@ -101,7 +101,7 @@ Modern music streaming services have changed how people discover new music.
 Instead of manual discovery, recommendation algorithms serve millions of song suggestions daily.
 These systems typically represent tracks as vectors in high-dimensional embedding spaces, where similar tracks cluster together, derived from sources such as user-generated playlists~\cite{anderson2020algorithmic}.
 Yet these algorithms remain largely hidden from the people they affect:
-listeners experience only the final outputs as personalized playlists or algorithmic suggestions, while the mathematical relationships that deems a song ``similar'' stay hidden.
+listeners experience only the final outputs as personalized playlists or algorithmic suggestions, while the mathematical relationships that deem a song ``similar'' stay hidden.
 This represents an asymmetry of power, with the platform alone able to see, shape, and exploit the structure, while everyone who depends on it must take the output on trust.
 
 \section{Motivation}
@@ -148,7 +148,7 @@ The system follows the classic three-tier separation, augmented by a set of offl
 a static application that renders the map in-browser, streaming the precomputed map tiles and album-cover atlases, as the \emph{presentation tier}; a FastAPI service that answers queries that require live computation---full-text search and embedding-similarity lookup---as the \emph{application tier}; and lastly, the \emph{data tier}, a PostgreSQL database extended with pgvector, providing both full-text and vector indices.
 
 In addition, three pipelines run at deployment, making all compute-heavy parts a run-once job:
-the \emph{track pipeline}, which learns the embedding and projects it to two dimensions; the \emph{regions pipeline}, which clusters and labels the resulting map; and the \emph{tiling pipeline}, which turns the computed coordinates into immutable static tiles.
+the \emph{track pipeline}, which learns the embedding and projects it to two dimensions; the \emph{regions pipeline}, which clusters and labels the resulting map; and the \emph{frontend pipeline}, which turns the computed coordinates into immutable static tiles.
 
 \subsection{Presentation Tier}
 Using \texttt{Three.js} over WebGL, we draw each track in the map as its album cover, since this is arguably the visual language listeners use to recognize music, enabling the possibility of familiar releases acting as landmarks.
@@ -156,7 +156,7 @@ The user can then intuitively navigate the map by panning, zooming, and pinching
 Hovering a cover surfaces a label with the track and artist, while clicking it opens the track in the listener's preferred streaming service, which is chosen on the first visit.
 
 \subsubsection{Tiling and Spatial Indexing}
-Since displaying 1M+ album covers at once is neither legible nor renderable, the client must show only a representative subset at each zoom level.
+Since displaying more than a million album covers at once is neither legible nor renderable, the client must show only a representative subset at each zoom level.
 Track density (\ref{fig:umap_density}) and popularity (\ref{fig:umap_popularity}) are both non-uniform, so selecting by either alone would underrepresent sparse or less popular regions at coarse zooms.
 We therefore use an adaptive, popularity-weighted quadtree that selects covers by local density while still favoring popular tracks.
 
@@ -446,7 +446,7 @@ with more tracks and playlists, cluster boundaries become more distinct and regi
 \end{figure}
 
 \subsubsection{Data Tier}
-The data tier uses PostgreSQL extended with pgvector, which adds native support for high-dimensional vector types and approximate nearest-neighbor search, deployed via the \texttt{pgvector:pg17} Docker image.
+The data tier uses PostgreSQL extended with pgvector, which adds native support for high-dimensional vector types and approximate nearest-neighbor search, deployed via the \texttt{pgvector/pgvector:pg17} Docker image.
 The schema is normalized to \ac{3nf}:
 albums, artists, tracks, and regions are stored in separate tables linked by foreign keys.
 
@@ -551,7 +551,7 @@ Operational feedback is instead provided through journald, a persistent log file
 Automated quality assurance is integrated into the CI/CD pipeline and focuses on the backend and the frontend tiling pipeline.
 The former covers the database access layer, pipeline implementation, and service logic, whereas the latter validates the generation of static map artifacts, especially cover processing and tile creation.
 
-The test suite provides a baseline rather than full verification, with coverage reports at the time of writing showing approximately 62\% backend coverage and 69\% frontend-pipeline coverage.
+The test suite provides a baseline rather than full verification, with coverage reports at the time of writing showing approximately 62\% backend coverage and 69\% frontend pipeline coverage.
 CI additionally runs linting, coverage reporting, and Docker build checks, though end-to-end tests of the deployed system and browser-level tests of the custom map interface are not yet included.
 
 \subsubsection{Deployment Trade-offs}
