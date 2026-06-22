@@ -1,4 +1,4 @@
- \PassOptionsToPackage{type=CC,modifier=by,version=4.0}{doclicense}
+\PassOptionsToPackage{type=CC,modifier=by,version=4.0}{doclicense}
 \documentclass[conference,a4paper,flushend]{cs-techrep}
 \pdfoutput=1 % pdflatex hint for arxiv.org (within first 5 lines)
 
@@ -56,7 +56,7 @@
 
 % For the types of users diagram (like an organigram / org chart)
 \usepackage[edges]{forest} % = pgf/TikZ-based package for drawing trees
-\usetikzlibrary{fit,arrows.meta,positioning}
+\usetikzlibrary{fit,arrows.meta,positioning,backgrounds,shapes.geometric}
 
 % ======================================================================
 
@@ -143,6 +143,207 @@ The design is governed by five goals.
 \textit{Cost Efficiency}: As a non-commercial project, recurring cost must stay low. The design favors precomputation that produces immutable static artifacts, which can then be served almost entirely from a \ac{cdn} rather than from always-on compute.
 
 \section{Architecture}
+
+
+\begin{figure*}[htbp]
+    \centering
+    \resizebox{\textwidth}{!}{%
+        \begin{tikzpicture}[
+                external/.style={
+                    rectangle,
+                    draw,
+                    rounded corners=3pt,
+                    minimum width=2.95cm,
+                    minimum height=1.05cm,
+                    text width=2.70cm,
+                    align=center,
+                    font=\small,
+                    fill=orange!12
+                },
+                job/.style={
+                    rectangle,
+                    draw,
+                    rounded corners=3pt,
+                    minimum width=2.95cm,
+                    minimum height=1.05cm,
+                    text width=2.70cm,
+                    align=center,
+                    font=\small,
+                    fill=green!10
+                },
+                service/.style={
+                    rectangle,
+                    draw,
+                    rounded corners=3pt,
+                    minimum width=2.95cm,
+                    minimum height=1.05cm,
+                    text width=2.70cm,
+                    align=center,
+                    font=\small,
+                    fill=blue!10
+                },
+                data/.style={
+                    cylinder,
+                    shape border rotate=90,
+                    aspect=0.24,
+                    draw,
+                    minimum width=2.70cm,
+                    minimum height=1.20cm,
+                    text width=2.35cm,
+                    align=center,
+                    font=\small,
+                    fill=gray!18
+                },
+                legendbox/.style={
+                    rectangle,
+                    draw,
+                    rounded corners=2pt,
+                    minimum width=0.44cm,
+                    minimum height=0.26cm
+                },
+                flow/.style={-{Latex[length=2.2mm]}, thick},
+                originbox/.style={
+                    draw=blue!45!black,
+                    dash pattern=on 3pt off 2pt,
+                    rounded corners=8pt,
+                    line width=0.8pt
+                },
+                lane/.style={
+                    font=\small\bfseries,
+                    align=left
+                }
+            ]
+
+            % -------------------------------------------------
+            % TOP ROW
+            % -------------------------------------------------
+            \node[external] (kaggle) at (0, 3.2) {%
+                \textbf{Kaggle}\\
+                Dataset source
+            };
+
+            \node[job] (pipe) at (3.6, 3.2) {%
+                \textbf{2 pipeline}\\
+                Track + regions\\
+                pipeline
+            };
+
+            \node[data] (db) at (7.2, 3.2) {%
+                \textbf{1 db}\\
+                PostgreSQL\\
+                + pgvector
+            };
+
+            \node[job] (tiler) at (10.8, 3.2) {%
+                \textbf{3 frontend-pipeline}\\
+                Tiles, atlases,\\
+                manifest
+            };
+
+            \node[external] (r2) at (14.4, 3.2) {%
+                \textbf{Cloudflare R2}\\
+                Static map artifacts
+            };
+
+            % -------------------------------------------------
+            % BOTTOM ROW
+            % -------------------------------------------------
+            \node[external] (browser) at (0, 0.0) {%
+                \textbf{Browser}\\
+                End user
+            };
+
+            \node[external] (worker) at (3.6, 0.0) {%
+                \textbf{Cloudflare Worker}\\
+                Routing / caching
+            };
+
+            \node[service] (front) at (7.2, 0.0) {%
+                \textbf{5 frontend}\\
+                nginx\\
+                HTTPS origin
+            };
+
+            \node[service] (api) at (10.8, 0.0) {%
+                \textbf{4 backend}\\
+                FastAPI\\
+                REST API
+            };
+
+            % -------------------------------------------------
+            % ORIGIN DOCKER COMPOSE BOX
+            % -------------------------------------------------
+            \begin{scope}[on background layer]
+                % Centered around the six Docker-managed nodes:
+                % pipe, db, tiler, worker, front, api
+                \fill[blue!8, opacity=0.24, rounded corners=8pt]
+                    (1.75, -0.90) rectangle (12.65, 4.35);
+
+                \draw[originbox]
+                    (1.75, -0.90) rectangle (12.65, 4.35);
+            \end{scope}
+
+            % Docker label above left top corner of the box
+            \node[anchor=south west, font=\small\bfseries]
+                at (1.90, 4.40) {Origin Docker Compose stack};
+
+            % -------------------------------------------------
+            % FLOWS
+            % -------------------------------------------------
+            % Top row
+            \draw[flow] (kaggle) -- (pipe);
+            \draw[flow] (pipe) -- (db);
+            \draw[flow] (db) -- (tiler);
+            \draw[flow] (tiler) -- (r2);
+
+            % Bottom row
+            \draw[flow] (browser) -- (worker);
+            \draw[flow] (worker) -- (front);
+            \draw[flow] (front) -- (api);
+
+            % Cross-row arrows
+            \draw[flow] (api) -- (db);
+            \draw[flow] (worker) -- (r2);
+
+            % -------------------------------------------------
+            % PHASE LABELS
+            % Flush with left edge of Kaggle / Browser boxes
+            % -------------------------------------------------
+            \node[lane, anchor=south west]
+                at (-1.48, 4.02) {Deployment-time\\generation};
+
+            \node[lane, anchor=south west]
+                at (-1.48, 0.82) {Runtime interaction};
+
+            % -------------------------------------------------
+            % LEGEND
+            % -------------------------------------------------
+            \node[anchor=west, font=\scriptsize\bfseries] at (0.25, -1.45) {Legend:};
+
+            \node[legendbox, fill=orange!12, anchor=west] at (1.55, -1.45) {};
+            \node[anchor=west, font=\scriptsize] at (2.10, -1.45) {external actor / service};
+
+            \node[legendbox, fill=green!10, anchor=west] at (5.55, -1.45) {};
+            \node[anchor=west, font=\scriptsize] at (6.10, -1.45) {pipeline job};
+
+            \node[legendbox, fill=blue!10, anchor=west] at (8.45, -1.45) {};
+            \node[anchor=west, font=\scriptsize] at (9.00, -1.45) {runtime service};
+
+            \node[legendbox, fill=gray!18, anchor=west] at (11.55, -1.45) {};
+            \node[anchor=west, font=\scriptsize] at (12.10, -1.45) {persistent storage};
+
+            % -------------------------------------------------
+            % NOTE
+            % -------------------------------------------------
+            \node[font=\scriptsize, align=center] at (7.2, -2.00) {%
+                Numbers in Docker service nodes indicate the effective startup order derived from the \texttt{compose.prod.yml}.
+            };
+
+        \end{tikzpicture}
+    }%
+    \caption{End-to-end architecture and data flow from dataset ingestion to user interaction.}
+    \label{fig:end-to-end-architecture}
+\end{figure*}
 
 \subsection{Overall}
 The system follows the classic three-tier separation, augmented by a set of offline batch pipelines:
