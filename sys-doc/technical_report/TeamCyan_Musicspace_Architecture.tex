@@ -1,3 +1,4 @@
+\PassOptionsToPackage{hyphens}{url}
 \PassOptionsToPackage{type=CC,modifier=by,version=4.0}{doclicense}
 \documentclass[conference,a4paper,flushend]{cs-techrep}
 \pdfoutput=1 % pdflatex hint for arxiv.org (within first 5 lines)
@@ -53,6 +54,7 @@
 \usepackage{tikz}        % drawings
 \usepackage{pgf-umlsd}   % diagrams
 \usepackage{subcaption}  % caption
+\usepackage{xurl}
 
 % For the types of users diagram (like an organigram / org chart)
 \usepackage[edges]{forest} % = pgf/TikZ-based package for drawing trees
@@ -604,14 +606,11 @@ A tile-based rendering pipeline, combining popularity-weighted quadtree selectio
 \end{figure}
 
 The system demonstrates that algorithmic transparency does not require exposing complex mathematical internals, making the structure of a recommendation system perceptible to non-expert users.
-The map reflects listening behavior rather than musical content, and UMAP distortion and the dataset's static nature constrain how faithfully the visualization represents the underlying embedding space.
-Future work could address these constraints by incorporating metadata alongside playlist co-occurrence and enabling incremental updates so the map reflects the evolving listening culture.
-Beyond musicspace itself, the architecture---offline pipeline, tile-based serving, \ac{cdn} delivery---offers a reusable blueprint for making high-dimensional embeddings accessible to non-expert users.
-
+The map reflects listening behavior rather than musical similarity, while UMAP projection distortions and the dataset's static nature constrain how faithfully the visualization represents the underlying embedding space.
+Future work could address these limitations by incorporating metadata alongside playlist co-occurrence and by enabling incremental updates, allowing the map to better reflect evolving listening cultures.
 
 % ======== References =========
 \nocite{musicspace_github}
-\sloppy
 \printbibliography[notcategory=selfref]
 
 \end{document}
