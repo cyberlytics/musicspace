@@ -13,6 +13,29 @@ on:
       - ".github/workflows/*"
 
 jobs:
+  lint:
+    name: Run Linter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install ruff
+        run: pip install ruff==0.15.13
+      - name: Run Ruff Linter
+        run: ruff check . && ruff format --check .
+      - name: Show local lint commands
+        if: failure()
+        run: |
+          echo "Ruff linting or formatting failed."
+          echo ""
+          echo "Run these commands locally from the repository root:"
+          echo "  pip install ruff==0.15.13"
+          echo "  ruff check . --fix"
+          echo "  ruff format ."
+          echo "  ruff check . && ruff format --check ."
+
   tests:
     name: Tests
     runs-on: ubuntu-latest

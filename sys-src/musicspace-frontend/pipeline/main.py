@@ -26,8 +26,7 @@ def run(out: Path, cache: Path, *, size, workers, cell, atlas, tile_cap):
 
         before = len(points)
         points = [p for p in points if covers.has_cover(cache, p["artwork"])]
-        print(
-            f"covers: {len(points):,} kept, {before - len(points):,} dropped")
+        print(f"covers: {len(points):,} kept, {before - len(points):,} dropped")
         if not points:
             sys.exit("no tracks with cached cover")
 
@@ -42,9 +41,13 @@ def run(out: Path, cache: Path, *, size, workers, cell, atlas, tile_cap):
 
         cover_cell, cells = tiles.assign_cells(tile_map, points, geom)
         atlas_count = tiles.build_atlases(cells, cache, out / "atlases", geom)
-        print(f"wrote {atlas_count} atlases, {len(cover_cell):,} covers @ {geom.size}px")
+        print(
+            f"wrote {atlas_count} atlases, {len(cover_cell):,} covers @ {geom.size}px"
+        )
 
-        n = tiles.write_outputs(out, tile_map, points, cover_cell, geom, atlas_count, bounds, tile_cap)
+        n = tiles.write_outputs(
+            out, tile_map, points, cover_cell, geom, atlas_count, bounds, tile_cap
+        )
         print(f"wrote {n:,} tile files + manifest.json -> {out}/")
     finally:
         session.close()
@@ -53,14 +56,28 @@ def run(out: Path, cache: Path, *, size, workers, cell, atlas, tile_cap):
 def main():
     p = argparse.ArgumentParser(description="Build frontend covers, atlases and tiles.")
     p.add_argument("--out", required=True, type=Path)
-    p.add_argument("--cache", type=Path, default=DEFAULT_CACHE_DIR, help="cover cache dir")
+    p.add_argument(
+        "--cache", type=Path, default=DEFAULT_CACHE_DIR, help="cover cache dir"
+    )
     p.add_argument("--size", type=int, default=tiles.CELL, help="cover px for cache")
     p.add_argument("--workers", type=int, default=16)
-    p.add_argument("--cell", type=int, default=tiles.CELL, help="cover px for atlas cell")
-    p.add_argument("--atlas", type=int, default=tiles.ATLAS, help="atlas size in cells per side")
+    p.add_argument(
+        "--cell", type=int, default=tiles.CELL, help="cover px for atlas cell"
+    )
+    p.add_argument(
+        "--atlas", type=int, default=tiles.ATLAS, help="atlas size in cells per side"
+    )
     p.add_argument("--tile-cap", type=int, default=tiles.TILE_CAP)
     a = p.parse_args()
-    run(a.out, a.cache, size=a.size, workers=a.workers, cell=a.cell, atlas=a.atlas, tile_cap=a.tile_cap)
+    run(
+        a.out,
+        a.cache,
+        size=a.size,
+        workers=a.workers,
+        cell=a.cell,
+        atlas=a.atlas,
+        tile_cap=a.tile_cap,
+    )
 
 
 if __name__ == "__main__":

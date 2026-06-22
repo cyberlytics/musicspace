@@ -45,7 +45,7 @@ def load_points(db: Session) -> list[dict]:
     return [
         {
             "track_uri": r["track_uri"],
-            "apple": r["apple"], 
+            "apple": r["apple"],
             "name": r["name"],
             "artist": r["artist"],
             "artist_count": int(r["artist_count"]),
@@ -62,6 +62,8 @@ def write_tile_depths(db: Session, depths: dict[str, int]) -> int:
     """Write {track_uri: zoom} into tracks.tile_depth and return row count."""
     if not depths:
         return 0
-    db.execute(_WRITE_DEPTH_SQL, [{"uri": uri, "depth": int(z)} for uri, z in depths.items()])
+    db.execute(
+        _WRITE_DEPTH_SQL, [{"uri": uri, "depth": int(z)} for uri, z in depths.items()]
+    )
     db.commit()
     return len(depths)

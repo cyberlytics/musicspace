@@ -1,6 +1,7 @@
 import sys
 import os
 import pandas as pd
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "pipeline"))
 
@@ -14,6 +15,7 @@ from main_pipeline import (
 from gensim.models import Word2Vec
 
 # ----- helpers -----
+
 
 class PlaylistCorpusMock:
     def __iter__(self):
@@ -31,10 +33,12 @@ def write_varint(buf: bytearray, value: int):
             buf.append(byte)
             break
 
+
 def write_str(buf: bytearray, s: str):
     encoded = s.encode("utf-8")
     write_varint(buf, len(encoded))
     buf.extend(encoded)
+
 
 def make_track_record(
     track_id: bytes = bytes(16),
@@ -70,23 +74,29 @@ def make_track_record(
         write_varint(buf, 0)
     return buf
 
+
 # ----- model_training -----
+
 
 def test_train_embedding_model():
     model = train_embedding_model(PlaylistCorpusMock(), save_model=False)
     assert isinstance(model, Word2Vec)
     assert "aaa" in model.wv
 
+
 def test_compute_umap():
     model = train_embedding_model(PlaylistCorpusMock(), save_model=False)
     import warnings
+
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         df = compute_umap(model)
     assert set(df.columns) == {"track_uri", "x", "y"}
     assert len(df) == 4  # aaa, bbb, ccc, ddd
 
+
 # ----- parsing -----
+
 
 def test_parse_track_record_fields():
     track_id = bytes.fromhex("bfe8cf67df8f46ae999a341add9f100b")
@@ -112,32 +122,38 @@ def test_parse_track_record_fields():
     assert record["artists"][0].artist_name == "Artist One"
     assert pos == len(buf)
 
+
 def test_parse_track_record_no_optional_fields():
     buf = make_track_record(apple_id=None, artwork_hash=None)
     record, _ = parse_track_record(buf, 0)
     assert record["apple_int"] is None
     assert record["artwork_hash"] is None
 
+
 # ----- insertion -----
+
 
 def test_build_track_insert():
     model = train_embedding_model(PlaylistCorpusMock(), save_model=False)
-    coords_index = pd.DataFrame({
-        "track_uri": ["aaa"],
-        "x": [1.0],
-        "y": [2.0],
-    }).set_index("track_uri")
+    coords_index = pd.DataFrame(
+        {
+            "track_uri": ["aaa"],
+            "x": [1.0],
+            "y": [2.0],
+        }
+    ).set_index("track_uri")
 
     from schemas import ArtistBase
+
     record = {
-        "hex_id":       "aaa",
-        "apple_int":    None,
-        "isrc":         "USUM71700699",
-        "album_hex":    "bbb",
-        "track_name":   "Song",
-        "album_name":   "Album",
-        "artists":      [ArtistBase(artist_uri="x" * 22, artist_name="Artist")],
-        "popularity":   10,
+        "hex_id": "aaa",
+        "apple_int": None,
+        "isrc": "USUM71700699",
+        "album_hex": "bbb",
+        "track_name": "Song",
+        "album_name": "Album",
+        "artists": [ArtistBase(artist_uri="x" * 22, artist_name="Artist")],
+        "popularity": 10,
         "artwork_hash": None,
     }
     track = build_track_insert(record, coords_index, model)

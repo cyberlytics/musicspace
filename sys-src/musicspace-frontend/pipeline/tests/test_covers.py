@@ -7,15 +7,11 @@ from PIL import Image
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from covers import (
-    cover_path,
-    has_cover,
-    fetch_one,
-    fetch_all
-)
+from covers import cover_path, has_cover, fetch_one, fetch_all
 
 
 # ── cache layout ──────────────────────────────────────────────────────────────
+
 
 def test_cover_path_shards_by_last_two_chars():
     assert cover_path("/c", "abcd12").as_posix() == "/c/12/abcd12.jpg"
@@ -31,6 +27,7 @@ def test_has_cover(tmp_path):
 
 
 # ── fetch_one ─────────────────────────────────────────────────────────────────
+
 
 def fake_get(*responses):
     """requests.get replacement that returns/raises each response in order."""
@@ -92,7 +89,9 @@ def test_fetch_one_bad_image_body(tmp_path, monkeypatch):
 
 def test_fetch_one_retries_429_then_succeeds(tmp_path, monkeypatch):
     monkeypatch.setattr(time, "sleep", lambda s: None)
-    monkeypatch.setattr(requests, "get", fake_get(FakeResp(429), FakeResp(200, jpeg_bytes())))
+    monkeypatch.setattr(
+        requests, "get", fake_get(FakeResp(429), FakeResp(200, jpeg_bytes()))
+    )
     assert fetch_one("ee55", tmp_path, 64) == "ok"
 
 
@@ -103,6 +102,7 @@ def test_fetch_one_gives_up_after_retries(tmp_path, monkeypatch):
 
 
 # ── fetch_all ─────────────────────────────────────────────────────────────────
+
 
 def test_fetch_all_counts_results_and_skips_blank_hashes(tmp_path, monkeypatch):
     monkeypatch.setattr("covers.fetch_one", lambda h, c, s, **kw: "ok")

@@ -1,6 +1,7 @@
 SPOTIFY_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 CHAR_TO_IDX = {c: i for i, c in enumerate(SPOTIFY_ALPHABET)}
 
+
 def hex_to_base62(hex_str: str) -> str:
     """
     Convert hex to base62 with given SPOTIFY_ALPHABET
@@ -21,6 +22,7 @@ def base62_to_hex(s):
     for c in s:
         n = n * 62 + CHAR_TO_IDX[c]
     return n.to_bytes(16, "big").hex()
+
 
 def read_varint_mmap(mm, pos: int) -> tuple[int, int]:
     """

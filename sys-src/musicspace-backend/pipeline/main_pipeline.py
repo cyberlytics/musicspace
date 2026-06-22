@@ -8,32 +8,32 @@ import mmap
 import umap
 import kagglehub
 from utils import hex_to_base62, read_varint_mmap
-
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, BASE_DIR)
-
 from services import insert_tracks_batch
 from schemas import TrackInsert, ArtistBase, AlbumBase
 from db import get_db
 
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, BASE_DIR)
+
 DATA_DIR = os.path.join(BASE_DIR, "data")
 
-DATASET_DIR    = os.getenv("DATASET_DIR", None)
-PLAYLISTS_BIN  = None   # limit of playlists
-TRACK_META_BIN = None   # limit of songs
-DONE_FLAG    = os.path.join(DATA_DIR, ".pipeline_done")
+DATASET_DIR = os.getenv("DATASET_DIR", None)
+PLAYLISTS_BIN = None  # limit of playlists
+TRACK_META_BIN = None  # limit of songs
+DONE_FLAG = os.path.join(DATA_DIR, ".pipeline_done")
 
-UMAP_SAMPLE_SIZE  = 100_000
-BATCH_SIZE        = 1_000
+UMAP_SAMPLE_SIZE = 100_000
+BATCH_SIZE = 1_000
 
 PLAYLIST_LIMIT = 100_000
-TRACK_LIMIT    = 1_000_000
+TRACK_LIMIT = 1_000_000
 
 
 class _W2VProgress(CallbackAny2Vec):
     """
     Feedback für embedding training
     """
+
     def __init__(self):
         self._epoch = 0
 
@@ -41,10 +41,12 @@ class _W2VProgress(CallbackAny2Vec):
         self._epoch += 1
         print(f"Word2Vec epoch {self._epoch} done")
 
+
 class PlaylistCorpus:
     """
     Iterates playlists.bin sequentially
     """
+
     def __iter__(self):
         count = 0
         with open(PLAYLISTS_BIN, "rb") as f:
@@ -53,7 +55,9 @@ class PlaylistCorpus:
                 while pos + 16 <= len(mm):
                     pos += 16  # skip
                     track_count, pos = read_varint_mmap(mm, pos)
-                    raw = np.frombuffer(mm[pos:pos + track_count * 16], dtype=np.uint8).reshape(-1, 16)
+                    raw = np.frombuffer(
+                        mm[pos : pos + track_count * 16], dtype=np.uint8
+                    ).reshape(-1, 16)
                     track_ids = [bytes(row).hex() for row in raw]
                     pos += track_count * 16
                     count += 1
@@ -75,6 +79,7 @@ def download_dataset() -> str:
     print("Path to dataset files:", path)
     return path
 
+
 def train_embedding_model(corpus: PlaylistCorpus, save_model=True):
     """
     Train Word2Vec embedding model
@@ -93,7 +98,7 @@ def train_embedding_model(corpus: PlaylistCorpus, save_model=True):
         workers=workers,
         callbacks=[_W2VProgress()],
     )
-    print(f"Word2Vec done")
+    print("Word2Vec done")
 
     if save_model:
         model.save("embedding.model")
@@ -106,7 +111,7 @@ def compute_umap(model):
     """
     Fit and compute UMAP
     """
-    words   = list(model.wv.index_to_key)
+    words = list(model.wv.index_to_key)
     vectors = np.array([model.wv[word] for word in words])
 
     print(f"UMAP: fitting {len(words)} tracks")
@@ -123,13 +128,11 @@ def compute_umap(model):
         embedding = reducer.fit_transform(vectors)
 
     del vectors
-    print(f"UMAP done")
+    print("UMAP done")
 
-    return pd.DataFrame({
-        "track_uri": words,
-        "x": embedding[:, 0],
-        "y": embedding[:, 1]
-    })
+    return pd.DataFrame(
+        {"track_uri": words, "x": embedding[:, 0], "y": embedding[:, 1]}
+    )
 
 
 def parse_track_record(mm, pos: int) -> tuple[dict, int]:
@@ -139,56 +142,57 @@ def parse_track_record(mm, pos: int) -> tuple[dict, int]:
     Returns:
         (fields, new_pos): new record and position
     """
-    hex_id = mm[pos:pos+16].hex()
+    hex_id = mm[pos : pos + 16].hex()
     pos += 16
 
     apple_len, pos = read_varint_mmap(mm, pos)
-    apple_raw = mm[pos:pos+apple_len].decode("ascii") if apple_len > 0 else None
+    apple_raw = mm[pos : pos + apple_len].decode("ascii") if apple_len > 0 else None
     pos += apple_len
 
-    isrc_raw = mm[pos:pos+12]
+    isrc_raw = mm[pos : pos + 12]
     isrc = isrc_raw.decode("ascii", errors="ignore").strip("\x00") or None
     pos += 12
 
-    album_hex = mm[pos:pos+16].hex()
+    album_hex = mm[pos : pos + 16].hex()
     pos += 16
 
     name_len, pos = read_varint_mmap(mm, pos)
-    track_name = mm[pos:pos+name_len].decode("utf-8")
+    track_name = mm[pos : pos + name_len].decode("utf-8")
     pos += name_len
 
     album_len, pos = read_varint_mmap(mm, pos)
-    album_name = mm[pos:pos+album_len].decode("utf-8")
+    album_name = mm[pos : pos + album_len].decode("utf-8")
     pos += album_len
 
     artist_count, pos = read_varint_mmap(mm, pos)
     artists = []
     for _ in range(artist_count):
-        artist_hex = mm[pos:pos+16].hex()
+        artist_hex = mm[pos : pos + 16].hex()
         pos += 16
         artist_name_len, pos = read_varint_mmap(mm, pos)
-        artist_name = mm[pos:pos+artist_name_len].decode("utf-8")
+        artist_name = mm[pos : pos + artist_name_len].decode("utf-8")
         pos += artist_name_len
-        artists.append(ArtistBase(
-            artist_uri=hex_to_base62(artist_hex),
-            artist_name=artist_name
-        ))
+        artists.append(
+            ArtistBase(artist_uri=hex_to_base62(artist_hex), artist_name=artist_name)
+        )
 
     popularity, pos = read_varint_mmap(mm, pos)
 
     artwork_len, pos = read_varint_mmap(mm, pos)
-    artwork_hash = mm[pos:pos+artwork_len].decode("ascii") if artwork_len > 0 else None
+    artwork_hash = (
+        mm[pos : pos + artwork_len].decode("ascii") if artwork_len > 0 else None
+    )
     pos += artwork_len
 
     return {
-        "hex_id":       hex_id,
-        "apple_int":    int(apple_raw) if apple_raw else None,
-        "isrc":         isrc,
-        "album_hex":    album_hex,
-        "track_name":   track_name,
-        "album_name":   album_name,
-        "artists":      artists,
-        "popularity":   popularity,
+        "hex_id": hex_id,
+        "apple_int": int(apple_raw) if apple_raw else None,
+        "isrc": isrc,
+        "album_hex": album_hex,
+        "track_name": track_name,
+        "album_name": album_name,
+        "artists": artists,
+        "popularity": popularity,
         "artwork_hash": artwork_hash,
     }, pos
 
@@ -215,7 +219,7 @@ def build_track_insert(record: dict, coords_index, model) -> TrackInsert:
         x_coord=float(coords["x"]),
         y_coord=float(coords["y"]),
         embedding=model.wv[record["hex_id"]].tolist(),
-        artists=record["artists"]
+        artists=record["artists"],
     )
 
 
@@ -279,7 +283,7 @@ def run(dataset_dir: str | None = None) -> str:
         print("Track pipeline already completed")
         return resolved
 
-    PLAYLISTS_BIN  = os.path.join(resolved, "playlists.bin")
+    PLAYLISTS_BIN = os.path.join(resolved, "playlists.bin")
     TRACK_META_BIN = os.path.join(resolved, "track_meta.bin")
 
     model = train_embedding_model(PlaylistCorpus())
