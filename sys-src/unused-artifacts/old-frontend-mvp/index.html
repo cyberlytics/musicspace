@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>My first three.js app</title>
+    <style>
+      body { margin: 0; }
+    </style>
+    <link rel="stylesheet" href="./style.css"> 
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.184.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.184.0/examples/jsm/"
+        }
+      }
+    </script>
+    <script type="module" src="/main.js"></script>
+    
+  </head>
+  <body>
+    
+    <input type="search" id="s">  
+    <div id="song-tooltip" aria-hidden="true" role="tooltip">
+      <div id="tooltip-title" class="title-tooltip">song title</div>
+      <div id="tooltip-artist"class="artist-tooltip">artist name</div>
+    </div>
+
+  </body>
+</html>
